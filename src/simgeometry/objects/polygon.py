@@ -217,7 +217,8 @@ class Polygon(Shape2D):
         inside = xp.empty(points.shape[1], dtype=bool)
         contains_polygon_2d(
             xp.kernels.as_kernel_array(points, like=points, dtype=float),
-            inside,
+            # the CUDA kernel takes the mask as char (int8), the same bytes
+            inside.view(xp.int8) if xp.is_gpu(inside) else inside,
             vertices,
             0,
         )
