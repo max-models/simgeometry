@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+import cunumpy as xp
 import numpy as np
 
 from simgeometry.shapes import Shape2D
@@ -159,7 +160,7 @@ def draw_domain(
     ax.plot([x0, x1, x1, x0, x0], [y0, y0, y1, y1, y0], **style)
 
     if show_grid:
-        xs, ys = (np.asarray(points) for points in domain.grid.get_grid_points())
+        xs, ys = (xp.to_numpy(points) for points in domain.grid.get_grid_points())
         segments = [[(x, y0), (x, y1)] for x in xs[1:-1]]
         segments += [[(x0, y), (x1, y)] for y in ys[1:-1]]
         ax.add_collection(
