@@ -281,8 +281,7 @@ class SimulationDomain(BoundingBox):
             velocities,
             alives,
             reinjected,
-            xp.asarray(self.lower_bound, dtype=float),
-            xp.asarray(self.upper_bound, dtype=float),
+            *self._device_bounds(),
             lower_codes,
             upper_codes,
         )
@@ -292,3 +291,19 @@ class SimulationDomain(BoundingBox):
                 num_reinjected,
             )
         return reinjected
+
+    def _device_bounds(self) -> tuple[Any, Any]:
+        """The lower and upper bounds as arrays of the active backend, kept per backend.
+
+        Rebuilt when the backend or the bounds change; no host-to-device copy per call.
+        """
+        key = (xp.get_backend(), tuple(self.lower_bound), tuple(self.upper_bound))
+        cached = getattr(self, "_bounds_cache", None)
+        if cached is None or cached[0] != key:
+            arrays = (
+                xp.asarray(self.lower_bound, dtype=float),
+                xp.asarray(self.upper_bound, dtype=float),
+            )
+            cached = (key, arrays)
+            self._bounds_cache = cached
+        return cached[1]
