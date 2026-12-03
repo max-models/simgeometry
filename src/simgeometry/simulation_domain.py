@@ -238,6 +238,22 @@ class SimulationDomain(BoundingBox):
         wrapped = lower + (values - lower) % (upper - lower)
         return xp.where(wrapped >= upper, lower, wrapped)
 
+    def _device_bounds(self) -> tuple[Any, Any]:
+        """Return the lower and upper bounds as arrays of the active backend.
+
+        Rebuilt when the backend or the bounds change; no host-to-device copy per call.
+        """
+        key = (xp.get_backend(), tuple(self.lower_bound), tuple(self.upper_bound))
+        cached = getattr(self, "_bounds_cache", None)
+        if cached is None or cached[0] != key:
+            arrays = (
+                xp.asarray(self.lower_bound, dtype=float),
+                xp.asarray(self.upper_bound, dtype=float),
+            )
+            cached = (key, arrays)
+            self._bounds_cache = cached
+        return cached[1]
+
     @method(
         equations={
             "sides": r"\text{below} \iff x < l, \qquad \text{above} \iff x > u \quad (x \ge u \text{ on a periodic upper side})",
@@ -281,8 +297,7 @@ class SimulationDomain(BoundingBox):
             velocities,
             alives,
             reinjected,
-            xp.asarray(self.lower_bound, dtype=float),
-            xp.asarray(self.upper_bound, dtype=float),
+            *self._device_bounds(),
             lower_codes,
             upper_codes,
         )
