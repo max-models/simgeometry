@@ -7,6 +7,15 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `EmitterTip(base, apex, apex_radius, half_angle)`: the tip of an electrospray or field
+  emitter, a sheet of a hyperboloid of revolution with radius of curvature `apex_radius` at
+  the apex that approaches the cone of `half_angle`, cut off at `base`; `EmitterTip2D` is its
+  slice through the axis and the `(x, r)` profile for axisymmetric codes. Both level sets are
+  the exact signed distance (the nearest point on the hyperbola from a monotone equation for
+  its Lagrange multiplier, Eberly), so a micrometre apex in front of a millimetre gap needs no
+  fine outline; about 0.8 s for 1e6 points. `facing_plane` builds the tip whose centre plane is
+  a given gap in front of the apex: the hyperboloid-plane geometry with an analytic vacuum
+  field. Docs notebook "Emitter tip", with the extractor as a `Tube` and `Aperture2D.slit`.
 - `simgeometry/kernels/polygon_hit_pyccel.py`: the polygon-object hit test for Pyccel kernels,
   `object_hit_time` and `polygon_bounds`, the Pyccel version of `polygon_hit.cuh` and
   `polygon_hits.py`. Pyccel kernels of any package import them (picnic's fused 2D push)

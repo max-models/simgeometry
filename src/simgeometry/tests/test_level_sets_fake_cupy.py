@@ -13,7 +13,18 @@ CODE = textwrap.dedent(
     import cunumpy as xp
     import numpy as np
 
-    from simgeometry import Circle, Cone, Cuboid, Cylinder, Rectangle, Sphere, Torus, Tube
+    from simgeometry import (
+        Circle,
+        Cone,
+        Cuboid,
+        Cylinder,
+        EmitterTip,
+        EmitterTip2D,
+        Rectangle,
+        Sphere,
+        Torus,
+        Tube,
+    )
 
     with xp.use_backend("cupy", strict=True):
         rng = np.random.default_rng(0)
@@ -24,6 +35,7 @@ CODE = textwrap.dedent(
             Cylinder((0, 0, -0.5), (0.2, 0.1, 0.5), 0.4, fillet=0.1),
             Tube((0, 0, -0.5), (0, 0, 0.5), 0.3, 0.6),
             Cone((0, 0, -0.5), (0, 0, 0.5), 0.6, 0.0),
+            EmitterTip((0, 0, -0.5), (0.1, 0, 0.5), 0.1, 30.0),
             Torus((0, 0, 0), 0.6, 0.2, axis=(1, 0, 1)),
             Sphere((0, 0, 0), 0.8) - Cylinder((0, 0, -1), (0, 0, 1), 0.3),
             Tube((0, 0, -0.5), (0, 0, 0.5), 0.3, 0.6).rotated(30, axis=(1, 0, 0)),
@@ -54,6 +66,11 @@ CODE = textwrap.dedent(
         hits = rounded.crossings(xp.zeros((2, 3)), xp.asarray(np.eye(2, 3) + 0.01))
         point = hits.point[:, hits.hit]
         assert np.all(np.abs(xp.to_numpy(rounded.level_set(point))) < 1e-12)
+        tip = EmitterTip2D(1, 0.0, -0.5, 0.5, 0.1, 30.0)
+        values = tip.level_set(flat)
+        assert not isinstance(values, np.ndarray), type(values)
+        inside = xp.to_numpy(tip.contains_points(flat))
+        assert np.array_equal(xp.to_numpy(values) < 0, inside)
         circle = Circle((0, 0), 0.5)
         assert abs(circle.signed_distance(np.array([1.0, 0.0])) - 0.5) < 1e-15
     print("ok")

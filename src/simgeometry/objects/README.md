@@ -9,6 +9,7 @@ Concrete geometric objects that can be embedded in a simulation domain.
 - `aperture3d.py` - Three-dimensional aperture helpers for geometric object definitions.
 - `circle.py` - Circle helpers for geometric object definitions.
 - `cuboid.py` - Cuboids, optionally with rounded edges.
+- `emitter_tip.py` - Emitter tips: cones with a hyperboloidal apex, in 3D and as a planar slice.
 - `fourier_surface.py` - Toroidal surfaces as Fourier series (a stellarator's boundary or wall), with normal offsets.
 - `line.py` - Line helpers for geometric object definitions.
 - `polygon.py` - Polygon helpers for geometric object definitions.
