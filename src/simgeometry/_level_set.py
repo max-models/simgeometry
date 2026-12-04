@@ -196,3 +196,102 @@ def level_set_gradient(shape, points, spacing: float, array_xp=np):
             2.0 * spacing
         )
     return gradient
+
+
+#: Most safeguarded Newton steps of `hyperboloid_tip_distance`; it stops earlier
+#: once every root is converged to round-off.
+HYPERBOLA_STEPS = 100
+
+
+def _hyperbola_multiplier(x0, y0, a, b):
+    """The Lagrange multiplier of the nearest point on ``x^2/a^2 - y^2/b^2 = 1``, ``x > 0``.
+
+    ``(x0, y0)`` with ``y0 > 0``. The nearest point ``(x, y)`` has
+    ``x = a^2 x0 / (a^2 + l)`` and ``y = b^2 y0 / (b^2 - l)``, where ``l`` is the root of
+    ``F(l) = a^2 x0^2 / (a^2 + l)^2 - b^2 y0^2 / (b^2 - l)^2 - 1``: on
+    ``(-a^2, b^2)`` for ``x0 > 0``, where ``F`` falls from ``+inf`` to ``-inf``, and on
+    ``(-inf, -a^2)`` for ``x0 < 0``, where the root is unique because the region inside
+    the branch is convex (Eberly, "Distance from a point to a hyperbola"). Newton steps
+    on ``F``, kept inside the bracket by bisection.
+    """
+    a2, b2 = a * a, b * b
+    tiny = 4.0 * np.finfo(float).eps
+    right = x0 > 0.0
+    # F(lo) < 0 on the left bracket: a^2 x0^2 / w^2 < 1 for w = 2 a |x0| + a^2
+    lo = xp.where(right, -a2, -a2 - (2.0 * a * xp.abs(x0) + a2))
+    hi = xp.where(right, b2, -a2)
+    result = 0.5 * (lo + hi)
+    # the entries still iterating, and their state
+    active = xp.arange(result.shape[0])
+    lam, x0, y0 = result, x0, y0
+    for _ in range(HYPERBOLA_STEPS):
+        p, q = a2 + lam, b2 - lam
+        u, v = a * x0 / p, b * y0 / q
+        f = u * u - v * v - 1.0
+        df = -2.0 * (u * u / p + v * v / q)
+        # F decreases on the right bracket and has F(lo) < 0 < F(hi) on the left one
+        above = (f > 0.0) == right
+        lo = xp.where(above, lam, lo)
+        hi = xp.where(above, hi, lam)
+        newton = lam - f / xp.where(df != 0.0, df, -1.0)
+        step = xp.where((newton > lo) & (newton < hi), newton, 0.5 * (lo + hi))
+        width = tiny * (a2 + b2 + xp.abs(step))
+        converged = (xp.abs(step - lam) <= width) | (hi - lo <= width)
+        lam = step
+        if bool(xp.any(converged)):
+            result[active[converged]] = lam[converged]
+            keep = ~converged
+            active, lam, lo, hi, x0, y0, right = (
+                v[keep] for v in (active, lam, lo, hi, x0, y0, right)
+            )
+            if active.shape[0] == 0:
+                break
+    result[active] = lam
+    return result
+
+
+def hyperboloid_tip_distance(radial, depth, a, b, height):
+    """Signed distance of ``(radial, depth)`` to the tip of a hyperboloid of revolution.
+
+    The tip is the region inside one sheet of ``x^2/a^2 - rho^2/b^2 = 1`` (``x``
+    along the axis from the centre of the hyperboloid), from its apex at ``x = a``
+    to the base plane ``height`` behind it; ``depth = x - a`` is the distance behind
+    the apex and ``radial`` the distance from the axis. The boundary is the arc of the
+    hyperbola up to the base and the base disc of radius
+    ``(b / a) sqrt(height^2 + 2 a height)``. The nearest point on the whole sheet is
+    unique on the side of the point (`_hyperbola_multiplier`) and the squared distance
+    along the arc has no other critical point there, so clamping it to the base rim
+    gives the nearest point on the arc.
+    """
+    a2, b2 = a * a, b * b
+    x0 = a + depth
+    y0 = radial
+    rim = (b / a) * float(np.sqrt(height * height + 2.0 * a * height))
+    base = a + height
+    off_axis = y0 > 0.0
+    lam = _hyperbola_multiplier(x0, xp.where(off_axis, y0, 1.0), a, b)
+    # the nearest point from the multiplier: y from it and x from the hyperbola, which
+    # is well conditioned also at the apex; deep inside, where y / l is singular at
+    # l = b^2, x from it and y from the hyperbola (the point is far from the curve)
+    y_near = b2 * y0 / (b2 - lam)
+    x_near = a * xp.sqrt(1.0 + (y_near / b) ** 2)
+    x_deep = a2 * x0 / (a2 + lam)
+    y_deep = b * xp.sqrt(xp.maximum((x_deep / a) ** 2 - 1.0, 0.0))
+    near = lam < 0.5 * b2
+    x = xp.where(near, x_near, x_deep)
+    y = xp.where(near, y_near, y_deep)
+    # on the axis: the apex, or beyond its centre of curvature the ring of nearest points
+    beyond = x0 > a + b2 / a
+    x_axis = xp.where(beyond, a2 * x0 / (a2 + b2), a)
+    y_axis = b * xp.sqrt(xp.maximum((x_axis / a) ** 2 - 1.0, 0.0))
+    x = xp.where(off_axis, x, x_axis)
+    y = xp.where(off_axis, y, y_axis)
+    past = x > base
+    x = xp.where(past, base, x)
+    y = xp.where(past, rim, y)
+    arc2 = (x0 - x) ** 2 + (y0 - y) ** 2
+    cap_y = y0 - xp.minimum(y0, rim)
+    cap2 = (x0 - base) ** 2 + cap_y * cap_y
+    distance = xp.sqrt(xp.minimum(arc2, cap2))
+    inside = (x0 > 0.0) & (x0 <= base) & ((x0 / a) ** 2 - (y0 / b) ** 2 >= 1.0)
+    return xp.where(inside, -distance, distance)

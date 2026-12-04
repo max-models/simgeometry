@@ -145,6 +145,7 @@ and where `level_set_exact` is true it is the Euclidean signed distance.
 | `Polygon`, `Triangle` | exact: distance to the nearest edge, signed by `contains` (one pass per edge) |
 | `Aperture2D` | exact while the plates do not touch |
 | `Cylinder`, `Tube`, `Cone`, `Torus` (any axis, with or without fillets) | exact |
+| `EmitterTip`, `EmitterTip2D` (a hyperboloidal apex on a cone) | exact: the nearest point on the hyperbola by safeguarded Newton steps on a monotone function |
 | `SlantedTube` | the larger of the uncut tube's and the cut plane's: exact on the faces, a bound near the cut's rim |
 | `Helix` | the distance from the centreline minus the wire's radius: exact within a wire radius of the wire, a bound farther away |
 | `PolarRepeat` (copies about an axis) | the source's, the least over the point's sector and its two neighbours: a bound |

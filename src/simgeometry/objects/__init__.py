@@ -8,6 +8,7 @@ from simgeometry.objects.circle import Circle
 from simgeometry.objects.cone import Cone
 from simgeometry.objects.cuboid import Cuboid
 from simgeometry.objects.cylinder import Cylinder
+from simgeometry.objects.emitter_tip import EmitterTip, EmitterTip2D
 from simgeometry.objects.fourier_surface import FourierSurface
 from simgeometry.objects.function_object import FunctionObject2D, FunctionObject3D
 from simgeometry.objects.helix import Helix
@@ -32,6 +33,8 @@ __all__ = [
     "Cone",
     "Cuboid",
     "Cylinder",
+    "EmitterTip",
+    "EmitterTip2D",
     "FourierSurface",
     "FunctionObject2D",
     "FunctionObject3D",
