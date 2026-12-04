@@ -182,6 +182,29 @@ def test_bracketed_edges_periodic_raw_fraction():
     assert geometry.fractions[0, 1][-1, 1] == pytest.approx(1.0)
 
 
+def test_periodic_brackets_hold_nodes_on_an_object_edge():
+    # node 13 along the periodic y lies on the lower plate's edge at 200 um;
+    # node 14 minus one step lands a rounding error above it, outside the
+    # plate, so the bracket must take the node itself
+    grid = Grid(
+        ndim=2,
+        lower_bound=(0, 0),
+        upper_bound=(1e-3, 1e-3),
+        num_gridpoints=(65, 65),
+        periodic=(False, True),
+    )
+    outer = 250e-6 + 0.5e-3 / 65
+    plates = Aperture2D(
+        axis=0,
+        position=250e-6,
+        vertices=((0.4e-3, 50e-6), (0.44e-3, 50e-6), (0.44e-3, outer), (0.4e-3, outer)),
+    )
+    geometry = bracketed_edge_geometry(grid, [plates], spacing=(1e-3 / 64, 1e-3 / 65))
+    assert geometry.cut.any()
+    fractions = geometry.fractions[1, 0][np.isfinite(geometry.fractions[1, 0])]
+    assert np.all((fractions > 0) & (fractions <= 1 + 1e-12))
+
+
 def test_mesh_fallback_distance_sampling_and_exports(tmp_path):
     pytest.importorskip("skimage")
     sphere = Sphere((0, 0, 0), 1)
