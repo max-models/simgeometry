@@ -276,14 +276,18 @@ def bracketed_edge_geometry(
                     np.roll(solid, -offset, axis=dim),
                     np.roll(owners, -offset, axis=dim),
                 )
-                step = np.zeros((grid.ndim, 1))
-                step[dim] = offset * spacing[dim]
+                # the neighbour's own coordinates (node + step can miss a node
+                # on an object's edge by round-off), shifted by a period
+                # across the face
+                far_nodes = np.roll(nodes, -offset, axis=dim + 1)
+                across = [slice(None)] * grid.ndim
+                across[dim] = -1 if offset == 1 else 0
+                far_nodes[(dim, *across)] += offset * periods[dim]
                 for number, obj in enumerate(objects):
                     mine = ~solid & far_solid & (far_owners == number)
                     if mine.any():
-                        outside = nodes[:, mine]
                         fraction[mine] = intersection_fractions(
-                            obj, outside, outside + step, wrap=wrap
+                            obj, nodes[:, mine], far_nodes[:, mine], wrap=wrap
                         )
             else:
                 near, far = [slice(None)] * grid.ndim, [slice(None)] * grid.ndim
