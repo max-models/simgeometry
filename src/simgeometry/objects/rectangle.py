@@ -170,10 +170,11 @@ class Rectangle(Shape2D):
         Parameters:
             offset (tuple): (dx, dy) translation vector.
         """
-        offset_vec = xp.asarray(offset)
 
         # Apply translation
-        self.midpoint = list(xp.asarray(self.midpoint) + offset_vec)
+        self.midpoint = [
+            float(m) + float(o) for m, o in zip(self.midpoint, offset, strict=True)
+        ]
 
         half_lengths = tuple(len / 2 for len in self.side_lengths)
         lower_bound = tuple(map(sub, self.midpoint, half_lengths))
