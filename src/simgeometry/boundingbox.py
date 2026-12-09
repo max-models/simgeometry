@@ -11,6 +11,13 @@ from simgeometry._types import Array, ConfigValue
 from simgeometry.domain_decomposition import DomainDecomposition
 
 
+def _host(value: object) -> object:
+    """A device (CuPy) scalar as a Python float; any other value as it is."""
+    if hasattr(value, "__cuda_array_interface__"):
+        return float(value)
+    return value
+
+
 class BoundingBox:
     """Represent axis-aligned bounds for a simulation region."""
 
@@ -35,8 +42,10 @@ class BoundingBox:
                                 For example, [(x_min, y_min, z_min), (y_max, y_max, z_max)] for 3D.
         """
 
-        lower_bound = ensure_dim_tuple(lower_bound)
-        upper_bound = ensure_dim_tuple(upper_bound)
+        # host numbers: a shape that keeps its geometry on the GPU (CuPy) and computes
+        # its bounds from it hands over 0-d device arrays
+        lower_bound = tuple(_host(x) for x in ensure_dim_tuple(lower_bound))
+        upper_bound = tuple(_host(x) for x in ensure_dim_tuple(upper_bound))
         if len(lower_bound) != len(upper_bound):
             raise ValueError(
                 "lower_bound and upper_bound must have the same length, "

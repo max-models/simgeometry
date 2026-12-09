@@ -84,7 +84,7 @@ class Triangle(Shape2D):
             "Each vertex must have two coordinates."
         )
 
-        self._vertices = [xp.array(vertex) for vertex in vertices]
+        self._vertices = [xp.array(vertex, dtype=float) for vertex in vertices]
         self._bc = bc
         self._inverted = bool(inverted)
 

@@ -125,10 +125,11 @@ class Circle(Shape2D):
         Parameters:
             offset (tuple): (dx, dy) translation vector.
         """
-        offset_vec = xp.asarray(offset)
 
         # Apply translation
-        self.midpoint = list(xp.asarray(self.midpoint) + offset_vec)
+        self.midpoint = [
+            float(m) + float(o) for m, o in zip(self.midpoint, offset, strict=True)
+        ]
 
         lower_bound = tuple(x - self.radius for x in self.midpoint)
         upper_bound = tuple(x + self.radius for x in self.midpoint)
