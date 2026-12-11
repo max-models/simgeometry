@@ -57,6 +57,9 @@ optional-dependencies.metal = [ "mlx; sys_platform == 'darwin' and platform_mach
 optional-dependencies.test = [ "methodcard[symbolic]", "mpi4py", "pytest", "pytest-cov", "simgeometry[clip]" ]
 urls.Source = "https://github.com/max-models/simgeometry"
 
+[project.entry-points."cunumpy.kernels"]
+simgeometry = "simgeometry.kernels"
+
 [project.entry-points."scope_profiler.opt_in_tags"]
 simgeometry = "simgeometry"
 
