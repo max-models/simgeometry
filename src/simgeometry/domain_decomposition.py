@@ -94,6 +94,44 @@ class _BoundPositionDecomposition:
 
 @method(
     equations={
+        "search": r"P_i = \operatorname{round}\!\big(S_\mathrm{rem}^{1/k}\big), \text{ lowered until } P_i \mid S_\mathrm{rem}; \qquad S_\mathrm{rem} \leftarrow S_\mathrm{rem} / P_i, \quad k \leftarrow k - 1",
+    },
+    assumptions=(
+        r"$S$ ranks, $k$ the number of active (decomposed) axes, taken in order with $S_\mathrm{rem} = S$ at the start",
+        r"the last active axis gets $S_\mathrm{rem}$, so $\prod P_i = S$ and the search never restarts or fails",
+        "no axis decomposed: all ranks on the first decomposed axis (all ones when none is)",
+        r"not balanced across axes: 6 ranks in 3D give $(2, 1, 3)$, 16 give $(2, 2, 4)$",
+    ),
+)
+def _balanced_cuts(profile: np.ndarray, chunks: int, minimum: int) -> tuple[int, ...]:
+    """Cut points ``(0, ..., n)`` giving ``chunks`` blocks of about equal weight."""
+    length = len(profile)
+    if length < chunks * minimum:
+        raise ValueError(
+            f"{length} nodes cannot be cut into {chunks} blocks of at least {minimum}"
+        )
+    if (profile < 0).any():
+        raise ValueError("weights must not be negative")
+    cumulative = np.concatenate([[0.0], np.cumsum(profile)])
+    if cumulative[-1] == 0.0:
+        return (
+            *(mpa.chunk_bounds(length, chunks, c)[0] for c in range(chunks)),
+            length,
+        )
+    cuts = [0]
+    for k in range(1, chunks):
+        target = cumulative[-1] * k / chunks
+        cut = int(np.searchsorted(cumulative, target))
+        if cut > 0 and abs(cumulative[cut - 1] - target) <= abs(
+            cumulative[cut] - target
+        ):
+            cut -= 1
+        cuts.append(min(max(cut, cuts[-1] + minimum), length - (chunks - k) * minimum))
+    return (*cuts, length)
+
+
+@method(
+    equations={
         "rank": r"\text{rank} = \sum_i c_i \prod_{j > i} P_j",
         "neighbours": r"c_i \pm 1, \text{ wrapped modulo } P_i \text{ on a periodic axis, else } \texttt{MPI.PROC\_NULL}",
         "node_cuts": r"\mathrm{cut}_c = c \left\lfloor \frac{N_i}{P_i} \right\rfloor + \min(c, N_i \bmod P_i), \qquad \text{block } c \text{ owns nodes } [\mathrm{cut}_c, \mathrm{cut}_{c+1})",
@@ -284,6 +322,8 @@ class DomainDecomposition:
         self._periodic = tuple(periodic)
         assert len(self.periodic) == self.ndim
 
+        # explicit node cuts of one grid shape (`set_node_cuts`), else even
+        self._explicit_cuts: tuple[tuple[int, ...], tuple] | None = None
         if proc_sizes is None:
             self._proc_sizes = self._calculate_proc_sizes()
         else:
@@ -426,6 +466,16 @@ class DomainDecomposition:
             return mpa.Layout(
                 shape, comm=comm, split=None, halo=halo, periodic=periodic
             )
+        explicit = self._explicit_cuts
+        if explicit is not None and tuple(shape[: self.ndim]) == explicit[0]:
+            # the cuts set for this grid (`set_node_cuts`)
+            return mpa.Layout(
+                shape,
+                comm=comm,
+                halo=halo,
+                periodic=periodic,
+                bounds=(*explicit[1], *([None] * extra)),
+            )
         return mpa.Layout(
             shape,
             comm=comm,
@@ -445,6 +495,9 @@ class DomainDecomposition:
         """
         if len(shape) != self.ndim:
             raise ValueError(f"Expected a shape with {self.ndim} axes, got {shape}")
+        explicit = self._explicit_cuts
+        if explicit is not None and tuple(int(n) for n in shape) == explicit[0]:
+            return explicit[1]
         cuts: list[tuple[int, ...] | None] = []
         for length, num_procs in zip(shape, self.proc_sizes, strict=True):
             if num_procs == 1 or self.replicated:
@@ -507,10 +560,101 @@ class DomainDecomposition:
             return [lower, upper]
         cells = num_nodes if self.periodic[dim] else num_nodes - 1
         spacing = (upper - lower) / cells
-        starts = [
-            mpa.chunk_bounds(int(num_nodes), num_procs, c)[0] for c in range(num_procs)
-        ]
+        shape = [int(num_nodes)] * self.ndim
+        explicit = self._explicit_cuts
+        if explicit is not None:
+            shape = list(explicit[0])
+            shape[dim] = int(num_nodes)
+        starts = self.node_cuts(tuple(shape))[dim][:-1]
         return [lower + start * spacing for start in starts] + [upper]
+
+    def set_node_cuts(
+        self,
+        shape: Sequence[int],
+        cuts: Sequence[Sequence[int] | None] | None,
+    ) -> None:
+        """Split a grid of ``shape`` nodes at ``cuts`` instead of evenly; ``None`` resets.
+
+        ``cuts`` has, per axis, ``None`` (an axis not split) or the node indices
+        ``(0, c1, ..., n)`` where the blocks start and end, one block per
+        process along that axis (`proc_sizes`), each holding at least one node.
+        From then on `node_cuts`, `get_index_bounds`, `layout`,
+        `subdomain_edges`, `owner_ranks` and the position decompositions
+        follow them for this grid (an array of another shape keeps the even
+        split). Make balanced cuts with `balanced_node_cuts`. Every rank must
+        set the same cuts: arrays laid out before keep their old blocks (move
+        them with ``DistributedArray.redistribute``).
+        """
+        if cuts is None:
+            self._explicit_cuts = None
+            return
+        shape = tuple(int(n) for n in shape)
+        if len(shape) != self.ndim or len(cuts) != self.ndim:
+            raise ValueError(f"shape and cuts need {self.ndim} axes")
+        checked: list[tuple[int, ...] | None] = []
+        for axis, (axis_cuts, length, procs) in enumerate(
+            zip(cuts, shape, self.proc_sizes, strict=True)
+        ):
+            split = procs > 1 and not self.replicated
+            if axis_cuts is None:
+                if split:
+                    raise ValueError(f"axis {axis} is split over {procs} ranks")
+                checked.append(None)
+                continue
+            axis_cuts = tuple(int(c) for c in axis_cuts)
+            if (
+                not split
+                or len(axis_cuts) != procs + 1
+                or axis_cuts[0] != 0
+                or axis_cuts[-1] != length
+                or any(b <= a for a, b in zip(axis_cuts, axis_cuts[1:], strict=False))
+            ):
+                raise ValueError(
+                    f"cuts {axis_cuts} along axis {axis} must increase from 0 to "
+                    f"{length} in {procs} blocks of at least one node"
+                )
+            checked.append(axis_cuts)
+        self._explicit_cuts = (shape, tuple(checked))
+
+    def balanced_node_cuts(
+        self,
+        shape: Sequence[int],
+        weights: Any,
+        minimum: int = 1,
+    ) -> tuple[tuple[int, ...] | None, ...]:
+        """Cuts of a grid of ``shape`` nodes that give each block about equal ``weights``.
+
+        ``weights`` is an array of ``shape`` (a cost per node, such as the
+        markers whose cell starts there), summed over the other axes; or one 1-D
+        profile per axis (``None`` for an axis not split). Each split axis is cut
+        so that its blocks carry about the same total, each at least ``minimum``
+        nodes long. Pass the result to `set_node_cuts`.
+        """
+        shape = tuple(int(n) for n in shape)
+        if len(shape) != self.ndim:
+            raise ValueError(f"Expected a shape with {self.ndim} axes, got {shape}")
+        if isinstance(weights, (list, tuple)):
+            profiles = [None if w is None else np.asarray(w, float) for w in weights]
+        else:
+            array = np.asarray(weights, dtype=float)
+            if array.shape != shape:
+                raise ValueError(f"weights of shape {array.shape}, not {shape}")
+            profiles = [
+                array.sum(axis=tuple(a for a in range(self.ndim) if a != axis))
+                for axis in range(self.ndim)
+            ]
+        cuts: list[tuple[int, ...] | None] = []
+        for axis, (length, procs) in enumerate(
+            zip(shape, self.proc_sizes, strict=True)
+        ):
+            if procs == 1 or self.replicated:
+                cuts.append(None)
+                continue
+            profile = profiles[axis]
+            if profile is None or profile.shape != (length,):
+                raise ValueError(f"no weight profile of {length} nodes on axis {axis}")
+            cuts.append(_balanced_cuts(profile, procs, minimum))
+        return tuple(cuts)
 
     def subdomain_bounds(
         self,
@@ -838,13 +982,12 @@ class DomainDecomposition:
 
 @method(
     equations={
-        "search": r"P_i = \operatorname{round}\!\big(S_\mathrm{rem}^{1/k}\big), \text{ lowered until } P_i \mid S_\mathrm{rem}; \qquad S_\mathrm{rem} \leftarrow S_\mathrm{rem} / P_i, \quad k \leftarrow k - 1",
+        "share": r"P_d = \max\{p \le \mathrm{round}(R^{1/k}) : p \mid R\}, \qquad R \leftarrow R / P_d, \quad k \leftarrow k - 1 \text{ over the decomposed axes } d",
+        "check": r"\textstyle\prod_d P_d = N, \text{ else the last decomposed axis is dropped and the split tried again}",
     },
     assumptions=(
-        r"$S$ ranks, $k$ the number of active (decomposed) axes, taken in order with $S_\mathrm{rem} = S$ at the start",
-        r"the last active axis gets $S_\mathrm{rem}$, so $\prod P_i = S$ and the search never restarts or fails",
-        "no axis decomposed: all ranks on the first decomposed axis (all ones when none is)",
-        r"not balanced across axes: 6 ranks in 3D give $(2, 1, 3)$, 16 give $(2, 2, 4)$",
+        r"$N$ the number of ranks, $R$ the ranks still to share, $k$ the decomposed axes left",
+        "with no decomposed axis left, the first requested axis takes every rank",
     ),
 )
 def calculate_proc_sizes(size: int, domain_decomposition: list[bool]) -> list[int]:
