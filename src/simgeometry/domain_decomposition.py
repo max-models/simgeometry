@@ -302,6 +302,7 @@ class DomainDecomposition:
         self._comm = comm
         self._mpi_size = size
         self._mpi_rank = rank
+        self._bound: dict[tuple, _BoundPositionDecomposition] = {}
 
         assert ndim is not None or decompose is not None, (
             "DomainDecomposition must take either ndim or decompose!"
@@ -918,11 +919,20 @@ class DomainDecomposition:
         The result implements `PositionDecomposition` (``comm``,
         ``rank``, ``size``, ``owners(positions)``, ``owned_mask(positions)``),
         which is what a particle container needs; it does not change when the
-        bounds argument sequences are mutated afterwards.
+        bounds argument sequences are mutated afterwards. The same grid gives the
+        same object, so the containers of several species can tell that they share
+        a decomposition (and migrate together).
         """
-        return _BoundPositionDecomposition(
-            self, tuple(lower_bound), tuple(upper_bound), tuple(num_gridpoints)
+        key = (
+            tuple(float(v) for v in lower_bound),
+            tuple(float(v) for v in upper_bound),
+            tuple(int(v) for v in num_gridpoints),
         )
+        bound = self._bound.get(key)
+        if bound is None:
+            bound = _BoundPositionDecomposition(self, *key)
+            self._bound[key] = bound
+        return bound
 
     @property
     def comm(self) -> MPI.Comm | None:
