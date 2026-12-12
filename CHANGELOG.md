@@ -7,6 +7,9 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `DomainDecomposition.position_decomposition` returns the same object for the same grid, so
+  the particle containers of several species can tell that they share a decomposition and
+  migrate together in one exchange.
 - `EmitterTip(base, apex, apex_radius, half_angle)`: the tip of an electrospray or field
   emitter, a sheet of a hyperboloid of revolution with radius of curvature `apex_radius` at
   the apex that approaches the cone of `half_angle`, cut off at `base`; `EmitterTip2D` is its

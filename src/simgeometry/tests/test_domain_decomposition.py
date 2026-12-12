@@ -296,6 +296,14 @@ def test_position_decomposition_binds_the_grid() -> None:
         ddcomp.position_decomposition((0.0,), (1.0,), (5,))
 
 
+def test_the_same_grid_gives_the_same_position_decomposition() -> None:
+    """Species on one grid share the bound object; another grid gets its own."""
+    ddcomp = _decomposition([2, 2], periodic=False, rank=1)
+    bound = ddcomp.position_decomposition((0.0, 0.0), (1.0, 1.0), (5, 5))
+    assert ddcomp.position_decomposition([0, 0], [1, 1], [5, 5]) is bound
+    assert ddcomp.position_decomposition((0.0, 0.0), (1.0, 2.0), (5, 5)) is not bound
+
+
 def test_owner_ranks_on_cupy() -> None:
     """With CuPy installed the lookup runs on the device and agrees with NumPy."""
     cp = pytest.importorskip("cupy")
