@@ -550,3 +550,79 @@ def test_decomposition_show_draws_one_rectangle_per_rank() -> None:
         assert len(ax.lines) == 1
     finally:
         plt.close("all")
+
+
+def test_explicit_node_cuts_move_the_blocks_and_the_owners():
+    preview = DomainDecomposition.preview(4, proc_sizes=[2, 2])
+    shape = (11, 9)
+    preview.set_node_cuts(shape, [(0, 3, 11), (0, 6, 9)])
+    assert preview.node_cuts(shape) == ((0, 3, 11), (0, 6, 9))
+    assert preview.get_index_bounds(shape, rank=3) == [(3, 11), (6, 9)]
+    # another grid keeps the even split
+    assert preview.node_cuts((21, 9)) == ((0, 11, 21), (0, 5, 9))
+    # the subdomains and the owners follow the cuts: 10 cells over [0, 1] in x
+    edges = preview.subdomain_edges(0, 0.0, 1.0, 11)
+    assert edges == pytest.approx([0.0, 0.3, 1.0])
+    owners = preview.owner_ranks(
+        np.array([[0.25, 0.35, 0.35], [0.1, 0.1, 0.8]]), (0, 0), (1, 1), shape
+    )
+    assert owners.tolist() == [0, 2, 3]
+    preview.set_node_cuts(shape, None)
+    assert preview.node_cuts(shape) == ((0, 6, 11), (0, 5, 9))
+
+
+@pytest.mark.parametrize(
+    "cuts",
+    [
+        [(0, 3, 11), None],  # a split axis without cuts
+        [(0, 3, 10), (0, 6, 9)],  # not to the end
+        [(0, 3, 3, 11), (0, 6, 9)],  # three blocks for two ranks
+        [(0, 11, 3), (0, 6, 9)],  # not increasing
+    ],
+)
+def test_bad_node_cuts_are_refused(cuts):
+    preview = DomainDecomposition.preview(4, proc_sizes=[2, 2])
+    with pytest.raises(ValueError):
+        preview.set_node_cuts((11, 9), cuts)
+
+
+def test_balanced_node_cuts_share_the_weight():
+    preview = DomainDecomposition.preview(4, proc_sizes=[4, 1])
+    weights = np.zeros((20, 5))
+    weights[:5] = 1.0  # the load in the first quarter
+    cuts = preview.balanced_node_cuts((20, 5), weights)
+    assert cuts[1] is None
+    sums = [weights[a:b].sum() for a, b in zip(cuts[0], cuts[0][1:])]
+    assert max(sums) <= 2 * min(sums)
+    assert cuts[0][-1] == 20
+    # no weight: the even split; a minimum length per block
+    assert preview.balanced_node_cuts((20, 5), np.zeros((20, 5)))[0] == (
+        0,
+        5,
+        10,
+        15,
+        20,
+    )
+    found = preview.balanced_node_cuts(
+        (20, 5), [np.r_[np.ones(2), np.zeros(18)], None], minimum=3
+    )
+    assert all(b - a >= 3 for a, b in zip(found[0], found[0][1:]))
+    with pytest.raises(ValueError):
+        preview.balanced_node_cuts((20, 5), np.ones((3, 3)))
+
+
+@pytest.mark.skipif(size != 4, reason="this test must run on exactly 4 MPI ranks")
+def test_explicit_cuts_lay_out_the_arrays_mpi4() -> None:
+    """On 4 real ranks the layout, index bounds and owners follow the cuts set."""
+    comm = MPI.COMM_WORLD
+    ddcomp = DomainDecomposition(comm=comm, decompose=[True, True])
+    shape = (9, 8)
+    ddcomp.set_node_cuts(shape, [(0, 2, 9), (0, 5, 8)])
+    layout = ddcomp.layout((*shape, 2), halo=1)
+    assert [tuple(b) for b in layout.index_bounds[:2]] == ddcomp.get_index_bounds(shape)
+    assert tuple(layout.index_bounds[2]) == (0, 2)
+    # a position owned by this rank lies in its block
+    args = ((0.0, 0.0), (1.0, 1.0), shape)
+    lo, hi = ddcomp.subdomain_bounds(comm.Get_rank(), *args)
+    centre = np.array([[(lo[0] + hi[0]) / 2], [(lo[1] + hi[1]) / 2]])
+    assert ddcomp.owner_ranks(centre, *args).tolist() == [comm.Get_rank()]
