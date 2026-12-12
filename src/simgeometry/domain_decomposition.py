@@ -980,6 +980,16 @@ class DomainDecomposition:
         return self._periodic
 
 
+@method(
+    equations={
+        "share": r"P_d = \max\{p \le \mathrm{round}(R^{1/k}) : p \mid R\}, \qquad R \leftarrow R / P_d, \quad k \leftarrow k - 1 \text{ over the decomposed axes } d",
+        "check": r"\textstyle\prod_d P_d = N, \text{ else the last decomposed axis is dropped and the split tried again}",
+    },
+    assumptions=(
+        r"$N$ the number of ranks, $R$ the ranks still to share, $k$ the decomposed axes left",
+        "with no decomposed axis left, the first requested axis takes every rank",
+    ),
+)
 def calculate_proc_sizes(size: int, domain_decomposition: list[bool]) -> list[int]:
     """
     Calculate the optimal number of processes in each dimension based on the
