@@ -28,6 +28,22 @@ from simgeometry.boundingbox import BoundingBox
 class Grid(BoundingBox):
     """Represent grid coordinates for a bounded simulation domain."""
 
+    def _local_extent(self) -> None:
+        """This rank's index bounds and local node counts, from the decomposition."""
+        self._proc_index_bounds = [
+            (int(start), int(end))
+            for start, end in self.domain_decomposition_class.get_index_bounds(
+                self.num_gridpoints
+            )
+        ]
+        self._num_gridpoints_local = tuple(
+            end - start for start, end in self._proc_index_bounds
+        )
+        # number of local gridpoints including ghost points
+        self._num_gridpoints_local_with_ghosts = tuple(
+            n + 2 * self._num_ghost_points for n in self._num_gridpoints_local
+        )
+
     def __init__(
         self,
         ndim: int,
@@ -84,23 +100,18 @@ class Grid(BoundingBox):
             dtype=float,
         )
 
-        self._proc_index_bounds = [
-            (int(start), int(end))
-            for start, end in self.domain_decomposition_class.get_index_bounds(
-                self.num_gridpoints
-            )
-        ]
-        self._num_gridpoints_local = [
-            end - start for start, end in self._proc_index_bounds
-        ]
+        self._local_extent()
         # Same neighbours as the decomposition: periodic wrap, PROC_NULL at walls.
         self._neighbor_ranks = list(self.domain_decomposition_class.neighbour_ranks)
-        self._num_gridpoints_local = tuple(self._num_gridpoints_local)
 
-        # Add attribute: number of local gridpoints including ghost points
-        self._num_gridpoints_local_with_ghosts = tuple(
-            n + 2 * self._num_ghost_points for n in self._num_gridpoints_local
-        )
+    def set_node_cuts(self, cuts) -> None:
+        """Split this grid's nodes at ``cuts`` (`DomainDecomposition.set_node_cuts`).
+
+        ``None`` returns to the even split. The local index bounds and node
+        counts follow; arrays laid out on the old blocks do not.
+        """
+        self.domain_decomposition_class.set_node_cuts(self.num_gridpoints, cuts)
+        self._local_extent()
 
     def show(self, **kwargs):
         """Display grid lines and optional nodes, or an axis-aligned slice."""

@@ -626,3 +626,25 @@ def test_explicit_cuts_lay_out_the_arrays_mpi4() -> None:
     lo, hi = ddcomp.subdomain_bounds(comm.Get_rank(), *args)
     centre = np.array([[(lo[0] + hi[0]) / 2], [(lo[1] + hi[1]) / 2]])
     assert ddcomp.owner_ranks(centre, *args).tolist() == [comm.Get_rank()]
+
+
+@pytest.mark.skipif(size != 4, reason="this test must run on exactly 4 MPI ranks")
+def test_a_grid_follows_its_cuts_mpi4() -> None:
+    from simgeometry.grid import Grid
+
+    grid = Grid(
+        ndim=2,
+        lower_bound=(0.0, 0.0),
+        upper_bound=(1.0, 1.0),
+        num_gridpoints=(9, 8),
+        comm=MPI.COMM_WORLD,
+        domain_decomposition=(True, True),
+    )
+    grid.set_node_cuts([(0, 2, 9), (0, 5, 8)])
+    bounds = grid.domain_decomposition_class.get_index_bounds((9, 8))
+    assert grid.proc_index_bounds == [tuple(b) for b in bounds]
+    assert grid.num_gridpoints_local == tuple(b - a for a, b in bounds)
+    grid.set_node_cuts(None)
+    assert grid.proc_index_bounds == [
+        tuple(b) for b in grid.domain_decomposition_class.get_index_bounds((9, 8))
+    ]
