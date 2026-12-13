@@ -68,6 +68,25 @@ def _c_contiguous(array: np.ndarray, dtype=float) -> np.ndarray:
     return np.array(array, dtype=dtype, order="C", copy=True)
 
 
+def _array_module(array: Any):
+    """The array module of ``array``: NumPy for a host array, else its backend."""
+    return np if isinstance(array, np.ndarray) else xp.get_array_module(array)
+
+
+def _kernel_input(array: Array, dtype=float) -> Array:
+    """``array`` as a C-ordered copy on its own backend (Pyccel checks the strides).
+
+    A column slice such as ``a[:, 0]`` of a component-major array can be flagged
+    C-contiguous by NumPy while its strides are not those of a C array, which the
+    Pyccel wrapper rejects; the copy is what makes the strides right. On a device
+    the kernel takes strided views, so only the order is made sure.
+    """
+    module = _array_module(array)
+    if module is np:
+        return np.array(array, dtype=dtype, order="C", copy=True)
+    return module.ascontiguousarray(array, dtype=dtype)
+
+
 def _read_stl(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Triangle soup ``(3F, 3)`` vertices and ``(F, 3)`` faces of an STL file."""
     data = path.read_bytes()
@@ -367,6 +386,33 @@ class TriangleMesh(Shape3D):
             inverted=self._inverted,
         )
 
+    def _kernel_arrays(self, like: Array) -> tuple:
+        """The vertices, faces, grid and normals on the backend of ``like``.
+
+        The mesh is immutable, so its device copies are taken once per backend and
+        kept; on the host the arrays themselves are returned.
+        """
+        host = (
+            self._vertices,
+            self._faces,
+            self.grid.lower,
+            self.grid.spacing,
+            self.grid.cells,
+            self.grid.cell_start,
+            self.grid.cell_faces,
+            self.grid.node_inside,
+            self._face_normals,
+        )
+        module = _array_module(like)
+        if module is np:
+            return host
+        cache = self.__dict__.setdefault("_kernel_cache", {})
+        arrays = cache.get(id(module))
+        if arrays is None:
+            arrays = tuple(module.asarray(array) for array in host)
+            cache[id(module)] = arrays
+        return arrays
+
     def contains(self, coords: tuple[float, float, float]) -> bool:
         """Return whether the point is inside (never for an open mesh)."""
         point = np.asarray(coords, dtype=float).reshape(3, 1)
@@ -380,27 +426,28 @@ class TriangleMesh(Shape3D):
         nothing, so the mask is False (True if inverted).
         """
         points = _component_major(points, 3)
-        host = _c_contiguous(xp.to_numpy(points))
-        inside = np.zeros(host.shape[1], dtype=bool)
-        if self.closed and host.shape[1]:
+        inside = _array_module(points).zeros(points.shape[1], dtype=bool)
+        if self.closed and points.shape[1]:
             from simgeometry.kernels.mesh_inside import kernel
 
-            grid = self.grid
+            vertex, face, lower, spacing, cells, cell_start, cell_faces, node, _ = (
+                self._kernel_arrays(points)
+            )
             kernel(
-                host,
-                self._vertices,
-                self._faces,
-                grid.lower,
-                grid.spacing,
-                grid.cells,
-                grid.cell_start,
-                grid.cell_faces,
-                grid.node_inside,
+                _kernel_input(points),
+                vertex,
+                face,
+                lower,
+                spacing,
+                cells,
+                cell_start,
+                cell_faces,
+                node,
                 inside,
             )
         if self.inverted:
             inside = ~inside
-        return xp.asarray(inside)
+        return inside
 
     def inside_at(self, points: Array) -> Array:
         """Return whether the points ``(..., 3)`` are inside, as ``(...)``.
@@ -413,37 +460,41 @@ class TriangleMesh(Shape3D):
         return xp.reshape(self.contains_points(flat), points.shape[:-1])
 
     @sp.profile("simgeometry.mesh_first_hits", tags=_PROFILE_TAGS)
-    def _hits(self, a: np.ndarray, b: np.ndarray, t_min: float):
+    def _hits(self, a: Array, b: Array, t_min: float):
         """Fractions ``(n,)`` (2 for none) and faces of the first hits of ``a -> b``."""
         from simgeometry.kernels.mesh_first_hits import kernel
 
         n = a.shape[1]
-        fraction = np.full(n, 2.0)
-        face = np.full(n, -1, dtype=np.int64)
+        module = _array_module(a)
+        fraction = module.full(n, 2.0)
+        face = module.full(n, -1, dtype=module.int64)
         if n:
-            grid = self.grid
+            vertex, triangles, lower, spacing, cells, cell_start, cell_faces, _, _ = (
+                self._kernel_arrays(a)
+            )
             kernel(
-                _c_contiguous(a),
-                _c_contiguous(b),
-                self._vertices,
-                self._faces,
-                grid.lower,
-                grid.spacing,
-                grid.cells,
-                grid.cell_start,
-                grid.cell_faces,
+                _kernel_input(a),
+                _kernel_input(b),
+                vertex,
+                triangles,
+                lower,
+                spacing,
+                cells,
+                cell_start,
+                cell_faces,
                 float(t_min),
                 fraction,
                 face,
             )
         return fraction, face
 
-    def _oriented_normals(self, face: np.ndarray, d: np.ndarray) -> np.ndarray:
+    def _oriented_normals(self, face: Array, d: Array) -> Array:
         """Normals ``(3, n)`` of the faces hit: outward, or facing ``d`` if open."""
-        normal = self._face_normals[np.maximum(face, 0)].T
+        module = _array_module(face)
+        normal = self._kernel_arrays(face)[8][module.maximum(face, 0)].T
         if not self.closed:
-            facing = np.sum(normal * d, axis=0)
-            normal = np.where(facing > 0, -normal, normal)
+            facing = module.sum(normal * d, axis=0)
+            normal = module.where(facing > 0, -normal, normal)
         return normal
 
     def _first_crossing(self, a: Array, d: Array, t_min: float):
@@ -452,12 +503,10 @@ class TriangleMesh(Shape3D):
         The interface of `simgeometry.crossings.crossings` for component-major
         ``(3, n)`` starts ``a`` and steps ``d`` on the active backend.
         """
-        a_host = np.asarray(xp.to_numpy(a), dtype=float)
-        d_host = np.asarray(xp.to_numpy(d), dtype=float)
-        fraction, face = self._hits(a_host, a_host + d_host, t_min)
-        t = np.where(face >= 0, fraction, np.inf)
-        normal = self._oriented_normals(face, d_host)
-        return xp.asarray(t), xp.asarray(normal), True
+        fraction, face = self._hits(a, a + d, t_min)
+        t = _array_module(face).where(face >= 0, fraction, xp.inf)
+        normal = self._oriented_normals(face, d)
+        return t, normal, True
 
     def _result(self, a, b, fraction, face, shape, normal=None, **extra) -> SurfaceHits:
         """Pack hits of ``(3, n)`` segments into point-major `SurfaceHits`."""
