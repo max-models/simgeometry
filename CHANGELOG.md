@@ -7,6 +7,14 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `simgeometry/kernels/mesh_first_hits` and `mesh_inside` have CUDA versions: one thread
+  per segment and per point, the same walk and the same Möller–Trumbore arithmetic as the
+  Pyccel ones (`triangle_hit.cuh`, also for other packages), so `TriangleMesh.contains_points`
+  and `TriangleMesh.crossings` no longer copy CuPy arrays to the host and back. On an RTX PRO
+  4000 laptop GPU against 20 CPU threads, 1e6 queries on a 3968-face sphere: the `mesh_inside`
+  kernel is 1.2 times the Pyccel one, the `mesh_first_hits` kernel 0.6 (its cell walk diverges),
+  but `contains_points` is 2.6 to 5.6 times and `crossings` 6.7 times faster end to end, the
+  copies being the rest; `benchmarks/mesh_queries.py` prints the numbers.
 - `DomainDecomposition.position_decomposition` returns the same object for the same grid, so
   the particle containers of several species can tell that they share a decomposition and
   migrate together in one exchange.
