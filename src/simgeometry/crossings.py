@@ -367,6 +367,7 @@ def _first(shape, a, d, samples, iterations):
         Line,
         Polygon,
         Rectangle,
+        RevolvedPolygon,
         SlantedTube,
         Sphere,
         Triangle,
@@ -378,7 +379,7 @@ def _first(shape, a, d, samples, iterations):
         return _transformed(shape, a, d, samples, iterations)
     if isinstance(shape, (Circle, Sphere)):
         return (*_ball(shape, a, d), True)
-    if isinstance(shape, SlantedTube):
+    if isinstance(shape, (SlantedTube, RevolvedPolygon)):
         t, normal = shape._first_crossing(a, d, START_TOLERANCE)
         return t, _flip(shape, normal), True
     if isinstance(shape, (TriangleMesh, FourierSurface)):
