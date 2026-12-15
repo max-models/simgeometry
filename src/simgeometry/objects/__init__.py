@@ -16,6 +16,7 @@ from simgeometry.objects.line import Line
 from simgeometry.objects.polygon import Polygon
 from simgeometry.objects.polyline import Polyline
 from simgeometry.objects.rectangle import Rectangle
+from simgeometry.objects.revolved_polygon import RevolvedPolygon
 from simgeometry.objects.slanted_tube import SlantedTube
 
 # 3D objects
@@ -44,6 +45,7 @@ __all__ = [
     "Polygon",
     "Polyline",
     "Rectangle",
+    "RevolvedPolygon",
     "SlantedTube",
     # 3D objects
     "Sphere",
