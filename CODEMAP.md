@@ -79,7 +79,9 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
   `GeometryCollection` (optionally with voltages). Booleans and transforms deep-copy their
   operands; a `GeometryCollection` keeps references.
 - Domain and grid. `SimulationDomain(ndim, lower, upper, num_gridpoints, objects, bcs_field,
-  bcs_particles, comm, domain_decomposition)` derives the periodic axes from
+  bcs_particles, comm, domain_decomposition, injection_zone)`, or
+  `SimulationDomain.from_params(grid, ...)` from a declared grid (anything with `ndim`,
+  bounds and `num_gridpoints`, such as plasma-params' `UniformGrid`), derives the periodic axes from
   `bcs_field.get_bc(dir="x", side="min").bc_type == "periodic"`, then builds itself as a
   mpiarray `BoundingBox` (which creates a `DomainDecomposition`) and an mpiarray `Grid` with the
 same flags. The
@@ -150,7 +152,7 @@ same flags. The
 - Closest points, signed distances, normals: `queries.py`.
 - Particle boundary conditions (kill/reflect/periodic/reinject): `simulation_domain.py`
   (`apply_bc_arrays`) and `_particle_boundaries.py`.
-- Injection zone of reinjected markers: `SimulationDomain.__init__` (`injection_zone`).
+- Injection zone of reinjected markers: the caller's, `SimulationDomain(injection_zone=...)`.
 - Grid node positions, spacing, periodic node layout: `grid.py`.
 - Which rank owns which nodes or particles, halo layouts: `domain_decomposition.py`.
 - Axisymmetric (x, r) volumes and marker weights: `cylindrical.py`.
@@ -202,8 +204,9 @@ same flags. The
   `L/N`). Periodic axes come from the field boundary objects.
 - Domain is half-open: `lower <= x < upper` for particles; a marker exactly on a non-periodic
   upper side is killed, and a reflection that still lands outside kills the marker.
-- `SimulationDomain` hard-codes the `injection_zone` (x in 1 to 5 mm, y and z in 0 to 20 mm)
-  in its constructor; applications that reinject must set it themselves.
+- `SimulationDomain` takes the `injection_zone` (a `BoundingBox`, default None) from its caller;
+  a reinject face without one is a `ValueError`, at construction for the domain's own particle
+  conditions and when markers cross for conditions given at push time.
 - The objects take a `bc` argument stored as `_bc`; simgeometry never reads it. picnic sets and
   reads `_bc` (the potential) and `_bc_type`, and `TransformedShape`/`PolarRepeat` copy them
   from their source.

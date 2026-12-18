@@ -29,6 +29,16 @@ class SimulationDomain(BoundingBox):
 
     boundary_kernel = staticmethod(apply_particle_boundaries)
 
+    def _has_reinject_face(self, particle_bcs: Any | None) -> bool:
+        """Return whether any face of ``particle_bcs`` reinjects markers."""
+        if particle_bcs is None:
+            return False
+        return any(
+            particle_bcs.get_bc(dir=dim, side=side).bc_type == "reinject"
+            for dim in self._dimensions
+            for side in ("min", "max")
+        )
+
     def __init__(
         self,
         ndim: int,
@@ -40,14 +50,14 @@ class SimulationDomain(BoundingBox):
         bcs_particles: Any | None = None,
         comm: MPI.Comm | None = None,
         domain_decomposition: ConfigValue = None,
+        injection_zone: BoundingBox | None = None,
     ) -> None:
-        """
-        Initialize the simulation domain with boundary conditions.
+        """Initialize the simulation domain with its grid, objects and boundary conditions.
 
-        Parameters:
-        ndim (int): Number of dimensions (e.g., 1, 2, or 3).
-        bounds (list of tuples): List of tuples specifying min and max for each dimension.
-        bcs (dict): Dictionary specifying the boundary conditions for each dimension.
+        ``bcs_field`` and ``bcs_particles`` give the condition of each face through
+        ``get_bc(dir, side).bc_type``; a periodic field axis makes the grid periodic there.
+        ``injection_zone`` is where markers crossing a ``"reinject"`` face reappear; a domain
+        with such a face needs one.
         """
         # A periodic field axis has ``n`` cells over the length (its last node
         # neighbours its first); the grid, and everything deposited on or
@@ -82,17 +92,11 @@ class SimulationDomain(BoundingBox):
                             f"expected one of {_PARTICLE_BC_TYPES}.",
                         )
 
-        if ndim == 1:
-            bounds_injection_zone = ((1e-3,), (5e-3,))
-        elif ndim == 2:
-            bounds_injection_zone = ((1e-3, 0e-3), (5e-3, 20e-3))
-        elif ndim == 3:
-            bounds_injection_zone = ((1e-3, 0e-3, 0e-3), (5e-3, 20e-3, 20e-3))
-
-        self.injection_zone = BoundingBox(
-            lower_bound=bounds_injection_zone[0],
-            upper_bound=bounds_injection_zone[1],
-        )
+        self.injection_zone = injection_zone
+        if injection_zone is None and self._has_reinject_face(self.bcs_particles):
+            raise ValueError(
+                "a reinject particle boundary needs an injection_zone for the markers"
+            )
 
         self.grid = Grid(
             ndim=ndim,
@@ -102,6 +106,39 @@ class SimulationDomain(BoundingBox):
             comm=comm,
             domain_decomposition=domain_decomposition,
             periodic=periodic,
+        )
+
+    @classmethod
+    def from_params(
+        cls,
+        grid: Any,
+        *,
+        objects: list[Shape] | None = None,
+        bcs_field: Any | None = None,
+        bcs_particles: Any | None = None,
+        comm: MPI.Comm | None = None,
+        domain_decomposition: ConfigValue = None,
+        injection_zone: BoundingBox | None = None,
+    ) -> SimulationDomain:
+        """Build the domain of a declared grid: anything with ``ndim``, ``lower_bound``,
+        ``upper_bound`` and ``num_gridpoints`` (``mpiarray.grid.GridParams``, which
+        plasma-params' ``UniformGrid`` satisfies).
+
+        ``domain_decomposition`` defaults to the grid's own, if it has one.
+        """
+        if domain_decomposition is None:
+            domain_decomposition = getattr(grid, "domain_decomposition", None)
+        return cls(
+            ndim=grid.ndim,
+            lower_bound=grid.lower_bound,
+            upper_bound=grid.upper_bound,
+            num_gridpoints=grid.num_gridpoints,
+            objects=objects,
+            bcs_field=bcs_field,
+            bcs_particles=bcs_particles,
+            comm=comm,
+            domain_decomposition=domain_decomposition,
+            injection_zone=injection_zone,
         )
 
     @property
@@ -303,6 +340,10 @@ class SimulationDomain(BoundingBox):
         )
         num_reinjected = int(xp.count_nonzero(reinjected))
         if num_reinjected > 0:
+            if self.injection_zone is None:
+                raise ValueError(
+                    "markers crossed a reinject face, but the domain has no injection_zone"
+                )
             positions[:, reinjected] = self.injection_zone.draw_random_positions(
                 num_reinjected,
             )

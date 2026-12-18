@@ -5,6 +5,11 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `SimulationDomain` takes `injection_zone` from its caller instead of hard-coding one (x in
+  1 to 5 mm, y and z in 0 to 20 mm); a reinject particle face without one is a `ValueError`.
+
 ### Removed
 
 - `Grid`, `BoundingBox` and `DomainDecomposition` (with `PositionDecomposition`,
@@ -14,6 +19,11 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `GeometryCollection({}, bounds=...).show(grid=grid)` (or `show_3d`).
 
 ### Added
+
+- `SimulationDomain.from_params(grid, objects=..., bcs_field=..., bcs_particles=..., comm=...,
+  domain_decomposition=..., injection_zone=...)`: the domain of a declared grid (anything with
+  `ndim`, `lower_bound`, `upper_bound` and `num_gridpoints`, such as plasma-params'
+  `UniformGrid`); the decomposition defaults to the grid's own.
 
 - `simgeometry/kernels/mesh_first_hits` and `mesh_inside` have CUDA versions: one thread
   per segment and per point, the same walk and the same Möller–Trumbore arithmetic as the
