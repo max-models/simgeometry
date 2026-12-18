@@ -6,7 +6,6 @@ import scope_profiler as sp
 
 from simgeometry._profiling import _PROFILE_TAGS
 from simgeometry.collection import GeometryCollection
-from simgeometry.grid import Grid
 from simgeometry.objects import (
     Aperture2D,
     Aperture3D,
@@ -45,7 +44,6 @@ except PackageNotFoundError:  # not installed, e.g. run from a source tree
     __version__ = "0.0.0+unknown"
 __all__ = [
     "GeometryCollection",
-    "Grid",
     "PolarRepeat",
     "SimulationDomain",
     "Aperture2D",

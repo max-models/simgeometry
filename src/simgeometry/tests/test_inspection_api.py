@@ -2,12 +2,12 @@
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
 from simgeometry import (
     Circle,
     Cuboid,
     GeometryCollection,
-    Grid,
     Rectangle,
     Sphere,
     Triangle,

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -1114,7 +1114,7 @@ wheels = [
 [[package]]
 name = "cunumpy"
 version = "0.8.0"
-source = { git = "https://github.com/max-models/cunumpy.git?branch=devel#b035c5dc0e5fd95cbfd1bbc4f50bb30789a0c50e" }
+source = { git = "https://github.com/max-models/cunumpy?branch=devel#b035c5dc0e5fd95cbfd1bbc4f50bb30789a0c50e" }
 dependencies = [
     { name = "array-api-compat" },
     { name = "maybempi" },
@@ -2955,13 +2955,15 @@ wheels = [
 [[package]]
 name = "mpiarray"
 version = "0.2.1"
-source = { git = "https://github.com/max-models/mpiarray?branch=devel#7d3490a566ebbc2489c5172d5cd09282fae87efe" }
+source = { git = "https://github.com/max-models/mpiarray?branch=max%2Fmodest-pasteur-clkf6y#ccf53b998dadc6abe57a35aa0b1d3288ed5e6802" }
 dependencies = [
     { name = "cunumpy" },
     { name = "maybempi" },
+    { name = "methodcard" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "scope-profiler" },
 ]
 
 [[package]]
@@ -5680,7 +5682,7 @@ requires-dist = [
     { name = "mlx", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'metal'" },
     { name = "mpi4py", marker = "extra == 'mpi'" },
     { name = "mpi4py", marker = "extra == 'test'" },
-    { name = "mpiarray", git = "https://github.com/max-models/mpiarray?branch=devel" },
+    { name = "mpiarray", git = "https://github.com/max-models/mpiarray?branch=max%2Fmodest-pasteur-clkf6y" },
     { name = "nbclient", marker = "extra == 'docs'", specifier = ">=0.11" },
     { name = "nbformat", marker = "extra == 'docs'", specifier = ">=5.11.1" },
     { name = "numpy" },

@@ -13,11 +13,11 @@ Rerun with ``make docs-hero`` or ``python docs/hero.py`` (needs ``plasma_plots.h
 from pathlib import Path
 
 import numpy as np
+from mpiarray.domain_decomposition import DomainDecomposition
+from mpiarray.grid import Grid
 from plasma_plots.hero import HeroFigure
 
 from simgeometry import Aperture2D, Circle, Rectangle
-from simgeometry.domain_decomposition import DomainDecomposition
-from simgeometry.grid import Grid
 
 OUTPUT = Path(__file__).parent / "src" / "assets" / "hero.svg"
 LOWER, UPPER, NODES = (0.0, 0.0), (8.0, 3.0), (161, 61)

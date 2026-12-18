@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
-from simgeometry.grid import Grid
 from simgeometry.objects import (
     Circle,
     Cuboid,

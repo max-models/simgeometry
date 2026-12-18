@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 import scope_profiler as sp
+from mpiarray.grid import Grid
 
-from simgeometry import Circle, Grid
+from simgeometry import Circle
 
 
 @pytest.fixture(autouse=True)

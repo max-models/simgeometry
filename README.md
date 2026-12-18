@@ -1,11 +1,13 @@
 # simgeometry
 
 
-Geometry primitives for numerical simulations: bounded domains,
-structured grids, MPI domain decomposition, and 1D, 2D, and 3D shapes.
-Box, ball, and polygon containment have NumPy, Pyccel, CUDA, and Metal
-implementations. Originally developed for
-[Picnic](https://github.com/max-models/picnic).
+Geometry primitives for numerical simulations: 1D, 2D, and 3D shapes,
+their crossings and cut cells on a grid, and the simulation domain with
+its particle boundaries. The grid and its MPI domain decomposition come
+from [mpiarray](https://github.com/max-models/mpiarray)
+(`mpiarray.grid`, `mpiarray.domain_decomposition`). Box, ball, and
+polygon containment have NumPy, Pyccel, CUDA, and Metal implementations.
+Originally developed for [Picnic](https://github.com/max-models/picnic).
 
 ## Install
 
@@ -24,7 +26,7 @@ CPU containment kernels, or `simgeometry[gpu]` for CUDA.
 ## Example
 
 ``` python
-from simgeometry.grid import Grid
+from mpiarray.grid import Grid
 from simgeometry.objects import Circle
 
 boundary = Circle(midpoint=(0.5, 0.5), radius=0.25)
@@ -84,7 +86,7 @@ builds an Einzel lens.
 
 ``` python
 from simgeometry import Sphere
-from simgeometry.domain_decomposition import DomainDecomposition
+from mpiarray.domain_decomposition import DomainDecomposition
 
 preview = DomainDecomposition.preview(8, decompose=[True, True, True])
 preview.proc_sizes  # [2, 2, 2], as on 8 MPI ranks
@@ -95,8 +97,8 @@ preview.show_3d((0, 0, 0), (2, 1, 1), (33, 17, 17), shape=Sphere((1, 0.5, 0.5), 
 `DomainDecomposition.preview(size)` computes the split a `size`-rank run
 would use without a communicator, for inspection and planning: index
 ranges, subdomains and owner ranks for every rank. `show_3d` draws one
-box per rank (with `simgeometry[interactive]`) and `show` one rectangle
-per rank of a 2D decomposition. See the [parallel grids
+box per rank (with `mpiarray[interactive]`) and `show` one rectangle per
+rank of a 2D decomposition. See the [parallel grids
 example](https://max-models.github.io/simgeometry/examples/parallel-grids/).
 
 ## Profiling

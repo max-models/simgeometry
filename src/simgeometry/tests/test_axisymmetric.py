@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
-from simgeometry import Cone, Cylinder, Grid, Torus, Tube
+from simgeometry import Cone, Cylinder, Torus, Tube
 
 RNG = np.random.default_rng(7)
 OBLIQUE = np.array([1.0, -2.0, 2.0]) / 3.0

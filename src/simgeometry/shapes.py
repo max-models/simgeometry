@@ -10,13 +10,13 @@ import cunumpy as xp
 import numpy as np
 import scope_profiler as sp
 from methodcard import ConvergenceProblem, method
+from mpiarray.boundingbox import BoundingBox
+from mpiarray.grid import Grid
 
 from simgeometry._level_set import segment_distance
 from simgeometry._profiling import _PROFILE_TAGS
 from simgeometry._types import Array
 from simgeometry.api import GeometryAPI
-from simgeometry.boundingbox import BoundingBox
-from simgeometry.grid import Grid
 
 if TYPE_CHECKING:
     from simgeometry.panels import Panels

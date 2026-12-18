@@ -2,8 +2,9 @@
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
-from simgeometry import Grid, Rectangle, Sphere, Tube
+from simgeometry import Rectangle, Sphere, Tube
 from simgeometry.cut_edges import bracketed_edge_geometry
 
 CENTRE = np.array([0.03, 0.02, -0.01])

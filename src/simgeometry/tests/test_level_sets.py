@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
 from simgeometry import (
     Aperture2D,
@@ -12,7 +13,6 @@ from simgeometry import (
     Cylinder,
     FunctionObject2D,
     GeometryCollection,
-    Grid,
     Line,
     Polygon,
     Rectangle,
