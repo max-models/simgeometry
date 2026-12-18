@@ -76,13 +76,11 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
   `operations.py`), transforms them (`translated`, `rotated`, `PolarRepeat`) and names them in a
   `GeometryCollection` (optionally with voltages). Booleans and transforms deep-copy their
   operands; a `GeometryCollection` keeps references.
-- Domain and grid. `SimulationDomain(ndim, lower, upper, num_gridpoints, objects, bcs_field,
-  bcs_particles, comm, domain_decomposition, injection_zone)`, or
-  `SimulationDomain.from_params(grid, ...)` from a declared grid (anything with `ndim`,
-  bounds and `num_gridpoints`, such as plasma-params' `UniformGrid`), derives the periodic axes from
-  `bcs_field.get_bc(dir="x", side="min").bc_type == "periodic"`, then builds itself as a
-  mpiarray `BoundingBox` (which creates a `DomainDecomposition`) and an mpiarray `Grid` with the
-same flags. The
+- Domain and grid. `SimulationDomain(grid, objects, bcs_field, bcs_particles, injection_zone)`
+  takes a built mpiarray `Grid` (the caller builds it once, e.g. with `Grid.from_params`) and
+  is a mpiarray `BoundingBox` with the grid's bounds, communicator, decomposition and periodic
+  axes; it checks the field boundaries' periodic axes
+  (`bcs_field.get_bc(dir="x", side="min").bc_type == "periodic"`) against the grid's. The
   boundary objects come from the application (picnic's config); simgeometry only reads
   `get_bc(dir=..., side=...).bc_type`.
 - Membership. `Shape.node_mask(grid)` calls `contains_points(grid.node_points())` once and
