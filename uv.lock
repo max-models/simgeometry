@@ -3938,7 +3938,7 @@ wheels = [
 [[package]]
 name = "plasma-plots"
 version = "0.3.0"
-source = { git = "https://github.com/max-models/plasma-plots?branch=max%2Fzealous-bohr-vphnxu#6d6d87476037fdb39190b2ae2fb99fddf73e331e" }
+source = { git = "https://github.com/max-models/plasma-plots?branch=devel#62de8d30bec37c801bae7ca7c2eba7d5b4ac1272" }
 dependencies = [
     { name = "ipywidgets" },
     { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -5670,7 +5670,7 @@ requires-dist = [
     { name = "nbclient", marker = "extra == 'docs'", specifier = ">=0.11" },
     { name = "nbformat", marker = "extra == 'docs'", specifier = ">=5.11.1" },
     { name = "numpy" },
-    { name = "plasma-plots", extras = ["pyvista", "scene"], marker = "extra == 'docs'", git = "https://github.com/max-models/plasma-plots?branch=max%2Fzealous-bohr-vphnxu" },
+    { name = "plasma-plots", extras = ["pyvista", "scene"], marker = "extra == 'docs'", git = "https://github.com/max-models/plasma-plots?branch=devel" },
     { name = "pre-commit", marker = "extra == 'dev'" },
     { name = "pyccel", marker = "extra == 'pyccel'", specifier = ">2.0" },
     { name = "pyproject-fmt", marker = "extra == 'dev'" },
