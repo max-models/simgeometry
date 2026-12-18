@@ -54,9 +54,9 @@ class GeometryCollection(Shape):
     """Named objects; last listed object wins labels in overlaps.
 
     Label 0 is background, labels 1..N follow insertion order. Styles map object
-    names to plotting keyword dictionaries. Explicit bounds also permit an empty
-    collection and define the default viewing/sampling region, without clipping
-    object membership. Collection objects are references, not snapshots.
+    names to style dictionaries for drawing tools such as plasma-plots. Explicit
+    bounds also permit an empty collection and define the default viewing/sampling
+    region, without clipping object membership. Collection objects are references, not snapshots.
 
     ``voltages`` makes named objects conductors: it maps names to a voltage, either a
     number or a function of the time ``t`` (a ramped or RF electrode). Objects without
