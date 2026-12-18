@@ -34,7 +34,7 @@ jobs:
         examples/shapes-and-node-masks/index.html
         examples/parallel-grids/index.html
         api/simgeometry/index.html
-        api/simgeometry/grid/index.html
+        api/simgeometry/shapes/index.html
         numerics/index.html
         numerics/crossings/index.html
         numerics/objects-rectangle/index.html
@@ -46,7 +46,7 @@ jobs:
         examples/conductors-and-level-sets/2.html
         examples/shapes-and-node-masks/2.png
         examples/shapes-and-node-masks/3.html
-        examples/building-composite-shapes/5.html
+        examples/building-composite-shapes/6.html
         examples/slices-and-coordinate-sampling/4.html
         examples/sampling-export-and-diagnostics/2.html
         examples/grid-intersections-and-cut-edges/2.html

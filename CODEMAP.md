@@ -18,7 +18,7 @@ All paths are under `src/simgeometry/` unless they start at the repo root.
 ```
 __init__.py              public exports: SimulationDomain, GeometryCollection, PolarRepeat, the objects
 api.py                   GeometryAPI: mixin of every shape; thin methods that import the module doing the work
-shapes.py                Shape (abstract), Shape1D, Shape2D (outlines, panels, plot), Shape3D (volume, area)
+shapes.py                Shape (abstract), Shape1D, Shape2D (outlines, panels), Shape3D (volume, area)
 objects/                 the concrete shapes, one module each (see Main objects)
 objects/axisymmetric.py  common frame of Cylinder, Tube, Cone, Torus, EmitterTip (any axis)
 operations.py            BooleanShape, TransformedShape, PolarRepeat, Section (slices), rotation(), mask()
@@ -38,8 +38,6 @@ cylindrical.py           axisymmetric (x, r) grids: node_volumes, ring_volume, r
 evaluation.py            labelled sampling on axes (xarray), level_set_field
 sampling.py              sample_interior, sample_surface
 mesh.py                  SurfaceMesh, to_mesh (scikit-image marching cubes / contours), export
-plotting.py              Matplotlib draw_shape, draw_domain (Shape2D.plot, SimulationDomain.plot)
-visualization.py         show() and show_3d() (Matplotlib or PyVista via plasma-plots), section views
 kernels/                 compiled kernels, one folder per kernel (see How it fits together)
 data/                    W7-X plasma boundary (DESC) as JSON; w7x_boundary(), w7x_like_wall()
 _bounds.py, _normalize.py, _types.py, _profiling.py, utils.py   small helpers, type aliases, profiling tag
@@ -54,8 +52,8 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 | Name | File | What it is; key methods |
 | --- | --- | --- |
 | `Shape` | `shapes.py` | Base of every shape. `contains(coords)` (abstract), `contains_points(points)` (vectorised, default loops over `contains`), `level_set(points)` (via `_level_set`, sign flipped if `inverted`), `node_mask(grid)`, `get_indices_in_object(grid)`, `bounding_box`. Flags `has_level_set`, `level_set_exact`, `inverted`. |
-| `Shape2D` / `Shape3D` | `shapes.py` | `outlines(max_spacing)`, `boundary_panels`, `plot`; flags `exact_outline`, `closed`. `volume`, `surface_area` in 3D. |
-| `GeometryAPI` | `api.py` | Mixin of `Shape`: `evaluate`, `slice`, `show`, `show_3d`, `translated`/`rotated`/`scaled`/`transformed`, `union`/`intersection`/`difference` and the operators `\|`, `&`, `-`, `crossings`, `intersect_segment`, `closest_point`, `signed_distance`, `surface_normal`, `to_mesh`, `export`, `sample_interior`/`sample_surface`, `cut_edges`, `diagnose`, `cell_fractions`, `yee_fractions`. |
+| `Shape2D` / `Shape3D` | `shapes.py` | `outlines(max_spacing)`, `boundary_panels`; flags `exact_outline`, `closed`. `volume`, `surface_area` in 3D. |
+| `GeometryAPI` | `api.py` | Mixin of `Shape`: `evaluate`, `slice`, `translated`/`rotated`/`scaled`/`transformed`, `union`/`intersection`/`difference` and the operators `\|`, `&`, `-`, `crossings`, `intersect_segment`, `closest_point`, `signed_distance`, `surface_normal`, `to_mesh`, `export`, `sample_interior`/`sample_surface`, `cut_edges`, `diagnose`, `cell_fractions`, `yee_fractions`. |
 | 1D/2D objects | `objects/line.py`, `circle.py`, `rectangle.py`, `polygon.py`, `triangle.py`, `polyline.py`, `aperture2d.py`, `emitter_tip.py` | `Line`, `Circle`, `Rectangle` (optional `fillet`), `Polygon`, `Triangle`, `Polyline` (open curve, `closed = False`), `Aperture2D` (two plates; `Aperture2D.slit`), `EmitterTip2D`. |
 | 3D objects | `objects/sphere.py`, `cuboid.py`, `cylinder.py`, `tube.py`, `cone.py`, `torus.py`, `slanted_tube.py`, `helix.py`, `aperture3d.py`, `emitter_tip.py` | `Sphere`, `Cuboid` (optional `fillet`), `Cylinder`, `Tube`, `Cone`, `Torus` (all `AxisymmetricShape`, any axis), `SlantedTube`, `Helix` (wire along a helix), `Aperture3D`, `EmitterTip` (hyperboloidal apex, `facing_plane`). |
 | `FunctionObject2D/3D` | `objects/function_object.py` | Shape from a Python predicate `func(coords) -> bool` and a given bounding box; no level set. |
@@ -68,7 +66,7 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 | `CellFractions`, `YeeFractions` | `fractions.py` | Sampled cell/face fractions; Yee edge and face fractions with surface traces. |
 | `Panels` | `panels.py` | Midpoints, lengths, tangents, normals of outline edges. |
 | `PolygonObjects` | `polygon_objects.py` | Packed polygons; `absorb(positions, alive, start=...)` runs `absorb_polygons_2d`. |
-| `SimulationDomain` | `simulation_domain.py` | A `BoundingBox` with `grid`, `objects`, `bcs_field`, `bcs_particles`, `injection_zone`; `apply_bc_arrays`, `particle_boundary_codes`, `geometry` (objects as a collection), `cut_edges`, `cell_fractions`, `plot`. |
+| `SimulationDomain` | `simulation_domain.py` | A `BoundingBox` with `grid`, `objects`, `bcs_field`, `bcs_particles`, `injection_zone`; `apply_bc_arrays`, `particle_boundary_codes`, `geometry` (objects as a collection), `cut_edges`, `cell_fractions`. |
 | `w7x_boundary`, `w7x_like_wall` | `data/__init__.py` | DESC's W7-X boundary as a `FourierSurface`, and a uniform offset of it (a stand-in, not W7-X's wall). |
 
 ## How it fits together
@@ -162,8 +160,8 @@ same flags. The
   `kernels/mesh_first_hits/`, `kernels/mesh_inside/`.
 - Stellarator surfaces and the W7-X data: `objects/fourier_surface.py`, `data/`.
 - Outlines and boundary-element panels: `Shape2D.outlines` in `shapes.py`, `panels.py`.
-- Plots: `plotting.py` (Matplotlib drawings), `visualization.py` (`show`, `show_3d`, PyVista),
-  `_decomposition_views.py` (rank subdomains).
+- Drawing: none here; plasma-plots' `plasma_plots.geometry` draws shapes, sections, domains,
+  grids, decompositions and crossings from what simgeometry returns.
 - Labelled evaluation, sampling, mesh export: `evaluation.py`, `sampling.py`, `mesh.py`.
 - Method cards (equations declared on the code): the `@method(...)` decorators throughout;
   checked by `tests/test_method_cards.py`, rendered in `docs/src/content/docs/numerics/`.
@@ -178,7 +176,7 @@ same flags. The
   `test_grid_mpi.py` needs exactly 4 MPI ranks (skipped otherwise); `test_method_cards.py`
   runs methodcard's suite (SymPy rules and convergence orders). Run `uv run pytest --cov .`
   (`make test`); CI (`.github/workflows/test_pytest.yml`) runs Python 3.10 to 3.13 with the
-  `test` and `plot` extras.
+  `test`, `mesh` and `evaluate` extras.
 - Examples: `tutorials/*.ipynb` (topics: grids, masks, parallel grids, inspection, slices,
   composite shapes, cut edges, sampling, outlines, conductors, stellarator wall) and
   `tutorials/objects/*.ipynb` (one per shape). `make docs-notebooks` executes and converts
@@ -224,7 +222,6 @@ same flags. The
   domain and owns every position. `calculate_proc_sizes` is not balanced (6 ranks in 3D give
   `(2, 1, 3)`).
 - Optional dependencies are imported inside the functions that need them: xarray
-  (`evaluate`), scikit-image (`to_mesh`), shapely (Boolean outlines), Matplotlib, PyVista and
-  plasma-plots (`show_3d`), mpi4py.
+  (`evaluate`), scikit-image (`to_mesh`), shapely (Boolean outlines), mpi4py.
 - devel tests against the devel branches of the max-models packages (`[tool.uv.sources]` in
   `pyproject.toml`); PRs to main use PyPI only (`UV_NO_SOURCES`).

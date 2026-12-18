@@ -16,7 +16,18 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `calculate_proc_sizes` and the decomposition views) moved to mpiarray: import them from
   `mpiarray.grid`, `mpiarray.boundingbox` and `mpiarray.domain_decomposition`. `simgeometry`
   no longer exports `Grid`. `Grid.show` and `Grid.show_3d` are gone: draw a grid with
-  `GeometryCollection({}, bounds=...).show(grid=grid)` (or `show_3d`).
+  plasma-plots' `plot_grid(grid)`.
+- simgeometry draws nothing: the drawing moved to plasma-plots' `plasma_plots.geometry`.
+  `simgeometry/visualization.py` and `simgeometry/plotting.py` are gone, with `show`,
+  `show_3d` and `plot` of every shape, collection, Boolean shape and section,
+  `SimulationDomain.plot`/`show`/`show_3d`, `Section.show_3d`, `CutEdges.show`/`show_3d` and
+  `BracketedEdgeGeometry.show_3d`, and the `display=`, `save=` and `backend=` options and the
+  Matplotlib 3D views with them. Use `plot_shape(shape, ...)` (2D shapes, collections,
+  sections, domains; `z=...` slices a 3D shape), `plot_shape_3d(shape, ...)` (PyVista),
+  `plot_section_3d(section)`, `plot_decomposition(decomposition, lower, upper, n)` and
+  `plot_crossings(edges)`. The `plot` and `interactive` extras are gone: install
+  `plasma-plots[pyvista]` next to simgeometry. The tutorials draw with
+  `plasma_plots.geometry`.
 
 ### Added
 

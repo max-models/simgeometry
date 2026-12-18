@@ -22,14 +22,17 @@ masks](/simgeometry/examples/shapes-and-node-masks/) for point queries and index
 For MPI layouts, see [parallel grids](/simgeometry/examples/parallel-grids/).
 
 
-With `simgeometry[plot]`, inspect objects and sections directly:
+simgeometry draws nothing itself; draw objects and sections with
+[plasma-plots](https://max-models.github.io/plasma-plots/guides/geometry/)
+(`uv pip install "plasma-plots[pyvista]"`):
 
 ```python
+from plasma_plots.geometry import plot_shape, plot_shape_3d
 from simgeometry import Sphere
 
 shell = Sphere((0, 0, 0), 1) - Sphere((0, 0, 0), 0.4)
-shell.show_3d(opacity=0.6)
-shell.slice(z=0.2).show()
+plot_shape_3d(shell, opacity=0.6).show()
+plot_shape(shell, z=0.2)
 ```
 
 See [Geometry inspection and queries](/simgeometry/getting-started/geometry-api/)

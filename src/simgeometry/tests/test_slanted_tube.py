@@ -275,17 +275,11 @@ def test_grids_conductors_and_views():
     assert nozzle.contains_points(samples).all()
 
 
-def test_show_3d_and_mesh():
-    pytest.importorskip("matplotlib")
+def test_mesh_and_section_outlines():
     pytest.importorskip("skimage")
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
 
     nozzle = SHAPES["nozzle z"]
-    nozzle.show_3d(resolution=32, display=False)
-    nozzle.slice(x=0).show(resolution=64, display=False)
+    assert len(nozzle.to_mesh(resolution=32).cells)
+    assert nozzle.slice(x=0).outlines(resolution=64)
     surface = nozzle.sample_surface(100, rng=2, resolution=64)
     assert np.max(np.abs(nozzle.level_set(surface))) < 0.02
-    plt.close("all")

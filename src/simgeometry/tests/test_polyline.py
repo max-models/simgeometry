@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from simgeometry import Circle, Polygon, Polyline, Rectangle
+from simgeometry import Polygon, Polyline, Rectangle
 
 
 def test_polyline_is_an_open_curve_without_area():
@@ -66,16 +66,6 @@ def test_open_curves_cannot_be_combined_in_boolean_shapes():
     pytest.importorskip("shapely")
     with pytest.raises(NotImplementedError, match="open curve"):
         (Rectangle((0, 0), (1, 1)) - Polyline([(0, 0), (1, 1)])).outlines()
-
-
-def test_polyline_plots_as_a_line():
-    pytest.importorskip("matplotlib")
-    import matplotlib
-
-    matplotlib.use("Agg")
-    ax = Polyline([(0.0, 0.0), (1.0, 1.0)]).plot()
-    assert len(ax.lines) == 1 and not ax.patches
-    assert Circle((0, 0), 1).plot().patches
 
 
 def test_polygon_contains_no_points():

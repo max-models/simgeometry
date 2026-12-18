@@ -3,19 +3,14 @@ title: Installation
 description: Create a Python environment and install simgeometry.
 ---
 
-Python 3.10 or newer is required. Create and activate a Python environment:
+Python 3.10 or newer is required. Add simgeometry to a [uv](https://docs.astral.sh/uv/)
+project:
 
 ```bash
-python -m venv env
-source env/bin/activate
-pip install --upgrade pip
+uv add simgeometry
 ```
 
-Install the package and its requirements with pip:
-
-```bash
-pip install simgeometry
-```
+or install it into an existing environment with `uv pip install simgeometry`.
 
 Import the shapes with `from simgeometry import Circle`; the grid they are evaluated on comes
 from mpiarray (`from mpiarray.grid import Grid`).
@@ -26,15 +21,26 @@ from mpiarray (`from mpiarray.grid import Grid`).
 | ------ | -------- |
 | `evaluate` | xarray for labelled coordinate samples |
 | `mesh` | scikit-image for contour and surface extraction |
-| `plot` | Matplotlib plus the `evaluate` and `mesh` extras |
-| `interactive` | PyVista plus the `plot` extra for interactive 3D clipping |
+| `clip` | shapely for the outlines of Boolean shapes |
 | `mpi` | mpi4py for MPI runs |
+| `pyccel` | Pyccel for the compiled CPU containment kernels |
+| `gpu` | CuPy for the CUDA kernels |
 | `test` | pytest, pytest-cov, and mpi4py |
-| `docs` | the notebook runner, Matplotlib, and griffe for the API reference |
+| `docs` | the notebook runner, plasma-plots, Matplotlib, and griffe for the API reference |
 | `dev` | development tools plus the `test` and `docs` extras |
 
+simgeometry draws nothing. Its shapes, sections, grids and crossings are drawn by
+[plasma-plots](https://max-models.github.io/plasma-plots/guides/geometry/)
+(`plasma_plots.geometry`); install it next to simgeometry, with PyVista for the 3D scenes:
+
 ```bash
-pip install -e ".[dev]"
+uv pip install "plasma-plots[pyvista]"
 ```
 
-Run the tests from the repository root with `pytest src/simgeometry/tests`.
+For development, in a clone of the repository:
+
+```bash
+uv sync --extra dev
+```
+
+Run the tests from the repository root with `uv run pytest src/simgeometry/tests`.
