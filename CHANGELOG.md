@@ -7,6 +7,11 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `SimulationDomain(grid, objects=..., bcs_field=..., bcs_particles=..., injection_zone=...)`
+  takes a built mpiarray `Grid` (`Grid.from_params` builds one from a declared grid such as
+  plasma-params' `UniformGrid`) and its bounds, communicator, decomposition and periodic axes
+  with it; it no longer builds a grid. A field axis that is periodic where the grid's is not,
+  or the other way round, is a `ValueError` naming the axis.
 - `SimulationDomain` takes `injection_zone` from its caller instead of hard-coding one (x in
   1 to 5 mm, y and z in 0 to 20 mm); a reinject particle face without one is a `ValueError`.
 
@@ -30,11 +35,6 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `plasma_plots.geometry`.
 
 ### Added
-
-- `SimulationDomain.from_params(grid, objects=..., bcs_field=..., bcs_particles=..., comm=...,
-  domain_decomposition=..., injection_zone=...)`: the domain of a declared grid (anything with
-  `ndim`, `lower_bound`, `upper_bound` and `num_gridpoints`, such as plasma-params'
-  `UniformGrid`); the decomposition defaults to the grid's own.
 
 - `simgeometry/kernels/mesh_first_hits` and `mesh_inside` have CUDA versions: one thread
   per segment and per point, the same walk and the same Möller–Trumbore arithmetic as the

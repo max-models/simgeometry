@@ -6,7 +6,6 @@ from typing import Any
 
 import cunumpy as xp
 import scope_profiler as sp
-from maybempi import MPI
 from methodcard import method
 from mpiarray.boundingbox import BoundingBox
 from mpiarray.grid import Grid
@@ -41,44 +40,47 @@ class SimulationDomain(BoundingBox):
 
     def __init__(
         self,
-        ndim: int,
-        lower_bound: tuple,
-        upper_bound: tuple,
-        num_gridpoints: int | tuple[int, ...],
+        grid: Grid,
         objects: list[Shape] | None = None,
         bcs_field: Any | None = None,
         bcs_particles: Any | None = None,
-        comm: MPI.Comm | None = None,
-        domain_decomposition: ConfigValue = None,
         injection_zone: BoundingBox | None = None,
     ) -> None:
-        """Initialize the simulation domain with its grid, objects and boundary conditions.
+        """Initialize the simulation domain on a built grid, with its objects and boundaries.
 
-        ``bcs_field`` and ``bcs_particles`` give the condition of each face through
-        ``get_bc(dir, side).bc_type``; a periodic field axis makes the grid periodic there.
-        ``injection_zone`` is where markers crossing a ``"reinject"`` face reappear; a domain
-        with such a face needs one.
+        The domain takes its bounds, communicator, decomposition and periodic axes from
+        ``grid`` (build it with ``Grid.from_params``). ``bcs_field`` and ``bcs_particles``
+        give the condition of each face through ``get_bc(dir, side).bc_type``; a periodic
+        field axis must be a periodic grid axis and the other way round. ``injection_zone``
+        is where markers crossing a ``"reinject"`` face reappear; a domain with such a face
+        needs one.
         """
-        # A periodic field axis has ``n`` cells over the length (its last node
-        # neighbours its first); the grid, and everything deposited on or
-        # gathered from it, must use that node layout.
-        axis_names = ["x", "y", "z"][:ndim]
-        periodic = tuple(
-            bcs_field is not None
-            and bcs_field.get_bc(dir=axis, side="min").bc_type == "periodic"
-            for axis in axis_names
-        )
+        axis_names = ["x", "y", "z"][: grid.ndim]
+        if bcs_field is not None:
+            for axis, name in enumerate(axis_names):
+                field_periodic = (
+                    bcs_field.get_bc(dir=name, side="min").bc_type == "periodic"
+                )
+                if field_periodic != grid.periodic[axis]:
+                    raise ValueError(
+                        f"axis {name}: the field boundaries are "
+                        + (
+                            "periodic but the grid is not"
+                            if field_periodic
+                            else "not periodic but the grid is"
+                        )
+                    )
         super().__init__(
-            lower_bound=lower_bound,
-            upper_bound=upper_bound,
-            comm=comm,
-            domain_decomposition=domain_decomposition,
-            periodic=periodic,
+            lower_bound=grid.lower_bound,
+            upper_bound=grid.upper_bound,
+            comm=grid.comm,
+            domain_decomposition=grid.domain_decomposition_class.decompose,
+            periodic=grid.periodic,
         )
         if objects is None:
             objects = []
         self._objects = objects
-        self._dimensions = ["x", "y", "z"][: self.ndim]
+        self._dimensions = axis_names
         self._bcs_field = bcs_field
         self._bcs_particles = bcs_particles
 
@@ -98,48 +100,7 @@ class SimulationDomain(BoundingBox):
                 "a reinject particle boundary needs an injection_zone for the markers"
             )
 
-        self.grid = Grid(
-            ndim=ndim,
-            lower_bound=self.lower_bound,
-            upper_bound=upper_bound,
-            num_gridpoints=num_gridpoints,
-            comm=comm,
-            domain_decomposition=domain_decomposition,
-            periodic=periodic,
-        )
-
-    @classmethod
-    def from_params(
-        cls,
-        grid: Any,
-        *,
-        objects: list[Shape] | None = None,
-        bcs_field: Any | None = None,
-        bcs_particles: Any | None = None,
-        comm: MPI.Comm | None = None,
-        domain_decomposition: ConfigValue = None,
-        injection_zone: BoundingBox | None = None,
-    ) -> SimulationDomain:
-        """Build the domain of a declared grid: anything with ``ndim``, ``lower_bound``,
-        ``upper_bound`` and ``num_gridpoints`` (``mpiarray.grid.GridParams``, which
-        plasma-params' ``UniformGrid`` satisfies).
-
-        ``domain_decomposition`` defaults to the grid's own, if it has one.
-        """
-        if domain_decomposition is None:
-            domain_decomposition = getattr(grid, "domain_decomposition", None)
-        return cls(
-            ndim=grid.ndim,
-            lower_bound=grid.lower_bound,
-            upper_bound=grid.upper_bound,
-            num_gridpoints=grid.num_gridpoints,
-            objects=objects,
-            bcs_field=bcs_field,
-            bcs_particles=bcs_particles,
-            comm=comm,
-            domain_decomposition=domain_decomposition,
-            injection_zone=injection_zone,
-        )
+        self.grid = grid
 
     @property
     def objects(self) -> list[Shape]:
