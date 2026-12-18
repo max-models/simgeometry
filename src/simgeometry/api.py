@@ -50,7 +50,7 @@ class GeometryAPI:
         """The level set on a 3D grid, laid out for plasma-plots' 3D views.
 
         ``shape.level_set_field().plasma.plot.isosurface(values=[0])`` draws the
-        surface (requires the ``interactive`` extra and ``import plasma_plots``).
+        surface (needs plasma-plots with its ``pyvista`` extra, and ``import plasma_plots``).
         """
         from simgeometry.evaluation import level_set_field
 
@@ -66,31 +66,6 @@ class GeometryAPI:
         from simgeometry.operations import Section
 
         return Section(self, x=x, y=y, z=z, origin=origin, normal=normal)
-
-    def show(self, **kwargs):
-        """Display geometry, dispatching to 3D unless a slice is requested.
-
-        Returns Matplotlib axes, or a PyVista plotter for ``backend='pyvista'``.
-        Set ``display=False`` for scripts. ``save=path`` saves the figure.
-        """
-        from simgeometry.visualization import show
-
-        return show(self, **kwargs)
-
-    def show_3d(self, **kwargs):
-        """Display a surface with optional wireframe, normals and clipping.
-
-        ``backend='pyvista'`` enables an interactive clipping-plane widget via
-        ``clip=True`` (requires the ``interactive`` extra). Matplotlib supports
-        a static ``clip=(origin, normal)`` plane. Meshes are resolution-dependent.
-        """
-        from simgeometry.visualization import show_3d
-
-        return show_3d(self, **kwargs)
-
-    def plot(self, ax=None, **kwargs):
-        """Draw without displaying and return axes for composition."""
-        return self.show(ax=ax, display=False, **kwargs)
 
     def copy(self):
         """Return an independent deep copy."""

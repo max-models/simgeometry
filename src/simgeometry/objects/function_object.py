@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Callable
 
 import cunumpy as xp
 
@@ -91,20 +91,6 @@ class FunctionObject2D(Shape2D):
             ``True`` if ``func(coords)`` is truthy (falsy when inverted).
         """
         return self._apply_inversion(bool(self._func(xp.to_numpy(coords))))
-
-    def plot(self, ax: Any = None, **kwargs: Any) -> Any:
-        """Draw the object as a sampled mask into ``ax`` and return the axes.
-
-        ``resolution`` (samples per axis) and ``bounds`` set the sampling of the
-        mask, other keyword arguments style the image. With an inspection option
-        (``x``, ``y``, ``z``, ``grid``, ``nodes``, ``normals``) this is
-        `Shape2D.plot`.
-        """
-        if any(key in kwargs for key in ("x", "y", "z", "grid", "nodes", "normals")):
-            return super().plot(ax=ax, **kwargs)
-        from simgeometry.plotting import draw_shape
-
-        return draw_shape(self, ax=ax, **kwargs)
 
 
 class FunctionObject3D(Shape3D):

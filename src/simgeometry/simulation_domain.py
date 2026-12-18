@@ -146,33 +146,6 @@ class SimulationDomain(BoundingBox):
         """Return objects embedded in the domain."""
         return self._objects
 
-    def plot(
-        self,
-        ax: Any = None,
-        show_grid: bool = False,
-        objects: bool = True,
-        **kwargs: Any,
-    ) -> Any:
-        """Draw the domain outline, its grid lines and its objects into ``ax``.
-
-        Keyword arguments style the outline (``color``, ``linewidth``, ...).
-        Returns the axes. Draw a field first with ``field.plot(ax=ax)``.
-        """
-        if self.ndim == 3 or any(axis in kwargs for axis in ("x", "y", "z")):
-            from simgeometry.collection import GeometryCollection
-
-            geometry = (
-                self.geometry
-                if objects
-                else GeometryCollection({}, bounds=(self.lower_bound, self.upper_bound))
-            )
-            return geometry.show(
-                ax=ax, grid=self.grid if show_grid else None, display=False, **kwargs
-            )
-        from simgeometry.plotting import draw_domain
-
-        return draw_domain(self, ax=ax, show_grid=show_grid, objects=objects, **kwargs)
-
     @property
     def geometry(self):
         """Named geometry view using the domain bounds and current objects."""
@@ -191,18 +164,6 @@ class SimulationDomain(BoundingBox):
     def slice(self, **kwargs):
         """Return a queryable section through the domain objects."""
         return self.geometry.slice(**kwargs)
-
-    def show(self, **kwargs):
-        """Display objects, optionally with grid lines or a coordinate slice."""
-        if kwargs.get("grid") is True:
-            kwargs["grid"] = self.grid
-        return self.geometry.show(**kwargs)
-
-    def show_3d(self, **kwargs):
-        """Display the domain objects as 3D surfaces."""
-        if kwargs.get("grid") is True:
-            kwargs["grid"] = self.grid
-        return self.geometry.show_3d(**kwargs)
 
     def cut_edges(self, grid=None, **kwargs):
         """Geometry of object intersections with grid edges, without clamping."""

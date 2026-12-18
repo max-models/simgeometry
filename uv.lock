@@ -3937,8 +3937,8 @@ wheels = [
 
 [[package]]
 name = "plasma-plots"
-version = "0.2.5"
-source = { git = "https://github.com/max-models/plasma-plots?branch=devel#6522a7f1cc50f3b66bcfdb5ffe1e302d660c1ec9" }
+version = "0.3.0"
+source = { git = "https://github.com/max-models/plasma-plots?branch=max%2Fzealous-bohr-vphnxu#6d6d87476037fdb39190b2ae2fb99fddf73e331e" }
 dependencies = [
     { name = "ipywidgets" },
     { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -3951,6 +3951,11 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+pyvista = [
+    { name = "imageio", version = "2.38.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "imageio", version = "2.38.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "pyvista" },
+]
 scene = [
     { name = "nest-asyncio2" },
     { name = "pyvista" },
@@ -5588,13 +5593,12 @@ dev = [
     { name = "mpi4py" },
     { name = "nbclient" },
     { name = "nbformat" },
-    { name = "plasma-plots", extra = ["scene"] },
+    { name = "plasma-plots", extra = ["pyvista", "scene"] },
     { name = "pre-commit" },
     { name = "pyproject-fmt" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-cov" },
-    { name = "pyvista" },
     { name = "ruff" },
     { name = "scikit-image", version = "0.25.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scikit-image", version = "0.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -5611,8 +5615,7 @@ docs = [
     { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "nbclient" },
     { name = "nbformat" },
-    { name = "plasma-plots", extra = ["scene"] },
-    { name = "pyvista" },
+    { name = "plasma-plots", extra = ["pyvista", "scene"] },
     { name = "scikit-image", version = "0.25.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scikit-image", version = "0.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "shapely", version = "2.1.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -5627,16 +5630,6 @@ evaluate = [
 gpu = [
     { name = "cupy-cuda12x" },
 ]
-interactive = [
-    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "plasma-plots" },
-    { name = "pyvista" },
-    { name = "scikit-image", version = "0.25.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "scikit-image", version = "0.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "xarray", version = "2025.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "xarray", version = "2026.9.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-]
 mesh = [
     { name = "scikit-image", version = "0.25.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scikit-image", version = "0.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -5646,14 +5639,6 @@ metal = [
 ]
 mpi = [
     { name = "mpi4py" },
-]
-plot = [
-    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "scikit-image", version = "0.25.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "scikit-image", version = "0.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "xarray", version = "2025.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "xarray", version = "2026.9.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
 pyccel = [
     { name = "pyccel" },
@@ -5675,7 +5660,6 @@ requires-dist = [
     { name = "ipykernel", marker = "extra == 'docs'" },
     { name = "jupyterlab", marker = "extra == 'dev'" },
     { name = "matplotlib", marker = "extra == 'docs'", specifier = ">=3.10.9" },
-    { name = "matplotlib", marker = "extra == 'plot'", specifier = ">=3.10" },
     { name = "maybempi", git = "https://github.com/max-models/maybempi?branch=devel" },
     { name = "methodcard", git = "https://github.com/max-models/methodcard?branch=devel" },
     { name = "methodcard", extras = ["symbolic"], marker = "extra == 'test'", git = "https://github.com/max-models/methodcard?branch=devel" },
@@ -5686,27 +5670,23 @@ requires-dist = [
     { name = "nbclient", marker = "extra == 'docs'", specifier = ">=0.11" },
     { name = "nbformat", marker = "extra == 'docs'", specifier = ">=5.11.1" },
     { name = "numpy" },
-    { name = "plasma-plots", marker = "extra == 'interactive'", git = "https://github.com/max-models/plasma-plots?branch=devel" },
-    { name = "plasma-plots", extras = ["scene"], marker = "extra == 'docs'", git = "https://github.com/max-models/plasma-plots?branch=devel" },
+    { name = "plasma-plots", extras = ["pyvista", "scene"], marker = "extra == 'docs'", git = "https://github.com/max-models/plasma-plots?branch=max%2Fzealous-bohr-vphnxu" },
     { name = "pre-commit", marker = "extra == 'dev'" },
     { name = "pyccel", marker = "extra == 'pyccel'", specifier = ">2.0" },
     { name = "pyproject-fmt", marker = "extra == 'dev'" },
     { name = "pyright", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'test'" },
     { name = "pytest-cov", marker = "extra == 'test'" },
-    { name = "pyvista", marker = "extra == 'interactive'", specifier = ">=0.44" },
     { name = "ruff", marker = "extra == 'dev'" },
     { name = "scikit-image", marker = "extra == 'mesh'", specifier = ">=0.22" },
     { name = "scope-profiler", git = "https://github.com/max-models/scope-profiler?branch=devel" },
     { name = "shapely", marker = "extra == 'clip'", specifier = ">=2" },
     { name = "simgeometry", extras = ["clip"], marker = "extra == 'test'" },
-    { name = "simgeometry", extras = ["clip", "interactive"], marker = "extra == 'docs'" },
+    { name = "simgeometry", extras = ["clip", "evaluate", "mesh"], marker = "extra == 'docs'" },
     { name = "simgeometry", extras = ["docs", "test"], marker = "extra == 'dev'" },
-    { name = "simgeometry", extras = ["evaluate", "mesh"], marker = "extra == 'plot'" },
-    { name = "simgeometry", extras = ["plot"], marker = "extra == 'interactive'" },
     { name = "xarray", marker = "extra == 'evaluate'" },
 ]
-provides-extras = ["dev", "docs", "clip", "evaluate", "mesh", "plot", "interactive", "mpi", "pyccel", "gpu", "metal", "test"]
+provides-extras = ["dev", "docs", "clip", "evaluate", "mesh", "mpi", "pyccel", "gpu", "metal", "test"]
 
 [[package]]
 name = "six"

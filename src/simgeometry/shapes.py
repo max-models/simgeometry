@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import cunumpy as xp
 import numpy as np
@@ -445,20 +445,6 @@ class Shape2D(Shape):
         if self.inverted:
             inside = ~inside
         return xp.where(inside, -distance, distance)
-
-    def plot(self, ax: Any = None, **kwargs: Any) -> Any:
-        """Draw the shape as filled polygons into ``ax`` and return the axes.
-
-        Keyword arguments style the polygons (``facecolor``, ``alpha``, ...).
-        """
-        if any(
-            key in kwargs
-            for key in ("x", "y", "z", "grid", "nodes", "normals", "resolution")
-        ):
-            return self.show(ax=ax, display=False, **kwargs)
-        from simgeometry.plotting import draw_shape
-
-        return draw_shape(self, ax=ax, **kwargs)
 
 
 class Shape3D(Shape):

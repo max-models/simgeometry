@@ -228,17 +228,11 @@ def test_booleans_transforms_grids_and_sampling():
     assert tube.contains_points(samples).all()
 
 
-def test_plotting_and_meshes():
-    pytest.importorskip("matplotlib")
+def test_meshes_and_section_outlines():
     pytest.importorskip("skimage")
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
 
     tube = Tube((0, 0, -0.3), (0, 0, 0.3), 0.3, 0.5, fillet=0.05)
-    tube.show_3d(resolution=24, display=False)
-    tube.slice(x=0).show(resolution=64, display=False)
+    assert len(tube.to_mesh(resolution=24).cells)
+    assert tube.slice(x=0).outlines(resolution=64)
     surface = tube.sample_surface(100, rng=2, resolution=48)
     assert np.max(np.abs(tube.level_set(surface))) < 0.01
-    plt.close("all")

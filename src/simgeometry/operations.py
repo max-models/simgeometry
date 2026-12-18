@@ -684,13 +684,3 @@ class Section(Shape):
         """
         loops = self._sampled_loops(max_spacing, resolution, bounds)
         return [self.to_world(loop) if world else loop for loop, _ in loops]
-
-    def show_3d(self, **kwargs):
-        """The section in 3D: its source, the cutting plane and the section outline.
-
-        See `simgeometry.visualization.show_section_3d`; returns Matplotlib
-        axes, or a PyVista plotter for ``backend='pyvista'``.
-        """
-        from simgeometry.visualization import show_section_3d
-
-        return show_section_3d(self, **kwargs)
