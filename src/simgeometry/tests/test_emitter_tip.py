@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
-from simgeometry import EmitterTip, EmitterTip2D, Grid
+from simgeometry import EmitterTip, EmitterTip2D
 
 RNG = np.random.default_rng(11)
 OBLIQUE = np.array([2.0, -1.0, 2.0]) / 3.0

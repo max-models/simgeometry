@@ -8,12 +8,12 @@ import cunumpy as xp
 import scope_profiler as sp
 from maybempi import MPI
 from methodcard import method
+from mpiarray.boundingbox import BoundingBox
+from mpiarray.grid import Grid
 
 from simgeometry._particle_boundaries import apply_particle_boundaries
 from simgeometry._profiling import _PROFILE_TAGS
 from simgeometry._types import Array, ConfigValue
-from simgeometry.boundingbox import BoundingBox
-from simgeometry.grid import Grid
 from simgeometry.shapes import Shape
 
 # The particle boundaries ``apply_bc_arrays`` knows.

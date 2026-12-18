@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
-from simgeometry import GeometryCollection, Grid, SlantedTube, Tube
+from simgeometry import GeometryCollection, SlantedTube, Tube
 from simgeometry.crossings import crossings
 
 RNG = np.random.default_rng(11)

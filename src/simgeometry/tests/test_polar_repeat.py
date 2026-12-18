@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
-from simgeometry import Circle, Cuboid, Grid, PolarRepeat, Sphere, Tube
+from simgeometry import Circle, Cuboid, PolarRepeat, Sphere, Tube
 
 RNG = np.random.default_rng(3)
 

@@ -42,8 +42,6 @@ export default defineDocs({
 			'simgeometry.queries': 'Edge crossings',
 			'simgeometry.cut_edges': 'Cut edges',
 			'simgeometry.fractions': 'Cut-cell fractions',
-			'simgeometry.grid': 'Grid',
-			'simgeometry.domain_decomposition': 'Domain decomposition',
 			'simgeometry.simulation_domain': 'Particle boundaries',
 		},
 	},

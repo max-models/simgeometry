@@ -17,7 +17,8 @@ Install the package and its requirements with pip:
 pip install simgeometry
 ```
 
-Import the package with `from simgeometry.grid import Grid`.
+Import the shapes with `from simgeometry import Circle`; the grid they are evaluated on comes
+from mpiarray (`from mpiarray.grid import Grid`).
 
 ## Optional extras
 

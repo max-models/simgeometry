@@ -8,8 +8,9 @@ pytest.importorskip("xarray")
 pytest.importorskip("skimage")
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from mpiarray.grid import Grid
 
-from simgeometry import Circle, GeometryCollection, Grid, SimulationDomain, Sphere
+from simgeometry import Circle, GeometryCollection, SimulationDomain, Sphere
 
 
 @pytest.fixture(autouse=True)
@@ -52,8 +53,11 @@ def test_domain_and_empty_grid_views(tmp_path):
         upper_bound=(1, 1, 1),
         num_gridpoints=(5, 5, 5),
     )
-    assert grid.show(z=0, display=False).name == "rectilinear"
-    assert grid.show_3d(nodes=True, display=False).name == "3d"
+    empty = GeometryCollection({}, bounds=(grid.lower_bound, grid.upper_bound))
+    assert empty.show(grid=grid, labels=False, z=0, display=False).name == "rectilinear"
+    assert (
+        empty.show_3d(grid=grid, labels=False, nodes=True, display=False).name == "3d"
+    )
     domain = SimulationDomain(
         ndim=3,
         lower_bound=(-1, -1, -1),

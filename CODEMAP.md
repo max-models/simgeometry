@@ -2,9 +2,10 @@
 
 simgeometry is the geometry layer of the max-models codes: shapes with an inside test, a level
 set and a normal, the first crossing of particle steps with them, cut-edge and cut-cell data on
-a grid, uniform grids, and the MPI process grid that splits a domain over ranks. It builds on
+a grid, and the simulation domain with its particle boundaries. The uniform grid (`Grid`,
+`BoundingBox`) and the MPI process grid (`DomainDecomposition`) are mpiarray's. It builds on
 cunumpy (NumPy/CuPy arrays and the `KernelPackage` that compiles its kernels), maybempi and
-mpiarray (MPI and the field array layout), methodcard (method cards) and scope-profiler. It is
+mpiarray (MPI, the grid and its decomposition), methodcard (method cards) and scope-profiler. It is
 used by picnic (grids, domains, shapes, crossings, the containment and polygon-absorption
 kernels), mpifield, mpiparticles, tree-d-3d, carafe (the `wellbalanced` checkout), beamtracer,
 byob, freeofcharge and plasma-plots (`plasma_plots.geometry` draws its domains). It must never
@@ -15,7 +16,7 @@ import picnic (`tests/test_package_boundary.py` checks this).
 All paths are under `src/simgeometry/` unless they start at the repo root.
 
 ```
-__init__.py              public exports: Grid, SimulationDomain, GeometryCollection, PolarRepeat, the objects
+__init__.py              public exports: SimulationDomain, GeometryCollection, PolarRepeat, the objects
 api.py                   GeometryAPI: mixin of every shape; thin methods that import the module doing the work
 shapes.py                Shape (abstract), Shape1D, Shape2D (outlines, panels, plot), Shape3D (volume, area)
 objects/                 the concrete shapes, one module each (see Main objects)
@@ -31,12 +32,8 @@ polygon_objects.py       polygon_objects(): packs Polygon/Aperture2D objects for
 _level_set.py            exact signed-distance formulas, Illinois root finding, level-set gradient
 _rounded_box.py          line intervals, normals, closest points of filleted boxes
 _triangle_grid.py        uniform cell grid over a triangle mesh (faces per cell, inside state of nodes)
-boundingbox.py           BoundingBox: bounds, comm, periodic flags, random positions; owns a DomainDecomposition
-grid.py                  Grid(BoundingBox): uniform nodes, spacing, local index ranges, node_points()
 simulation_domain.py     SimulationDomain(BoundingBox): bounds + Grid + objects + field/particle boundaries
 _particle_boundaries.py  default apply_particle_boundaries (pure cunumpy) used by SimulationDomain
-domain_decomposition.py  DomainDecomposition: process grid, node cuts, owner ranks, mpiarray layout
-_decomposition_views.py  drawing of the subdomains (DomainDecomposition.show / show_3d)
 cylindrical.py           axisymmetric (x, r) grids: node_volumes, ring_volume, radial_weight_factors
 evaluation.py            labelled sampling on axes (xarray), level_set_field
 sampling.py              sample_interior, sample_surface
@@ -71,10 +68,7 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 | `CellFractions`, `YeeFractions` | `fractions.py` | Sampled cell/face fractions; Yee edge and face fractions with surface traces. |
 | `Panels` | `panels.py` | Midpoints, lengths, tangents, normals of outline edges. |
 | `PolygonObjects` | `polygon_objects.py` | Packed polygons; `absorb(positions, alive, start=...)` runs `absorb_polygons_2d`. |
-| `BoundingBox` | `boundingbox.py` | Bounds, `contains`, `draw_random_positions`, `comm`, `periodic`, `proc_sizes`; class attribute `random` (replaceable RNG). |
-| `Grid` | `grid.py` | `num_gridpoints`, `grid_spacing`, `get_grid_points`, `meshgrid`, `node_points` (component-major), `get_cell_indices`, `num_gridpoints_local`, `proc_index_bounds`, `neighbor_ranks`. |
 | `SimulationDomain` | `simulation_domain.py` | A `BoundingBox` with `grid`, `objects`, `bcs_field`, `bcs_particles`, `injection_zone`; `apply_bc_arrays`, `particle_boundary_codes`, `geometry` (objects as a collection), `cut_edges`, `cell_fractions`, `plot`. |
-| `DomainDecomposition` | `domain_decomposition.py` | `proc_sizes`, `proc_coord`, `neighbour_ranks`, `node_cuts`, `get_index_bounds`, `subdomain_edges`, `subdomain_bounds`, `subdomain_boxes`, `owner_ranks`, `owned_mask`, `layout` (an `mpiarray.Layout`), `preview(size)`, `show`/`show_3d`. Module function `calculate_proc_sizes`. |
 | `w7x_boundary`, `w7x_like_wall` | `data/__init__.py` | DESC's W7-X boundary as a `FourierSurface`, and a uniform offset of it (a stand-in, not W7-X's wall). |
 
 ## How it fits together
@@ -87,7 +81,8 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 - Domain and grid. `SimulationDomain(ndim, lower, upper, num_gridpoints, objects, bcs_field,
   bcs_particles, comm, domain_decomposition)` derives the periodic axes from
   `bcs_field.get_bc(dir="x", side="min").bc_type == "periodic"`, then builds itself as a
-  `BoundingBox` (which creates a `DomainDecomposition`) and a `Grid` with the same flags. The
+  mpiarray `BoundingBox` (which creates a `DomainDecomposition`) and an mpiarray `Grid` with the
+same flags. The
   boundary objects come from the application (picnic's config); simgeometry only reads
   `get_bc(dir=..., side=...).bc_type`.
 - Membership. `Shape.node_mask(grid)` calls `contains_points(grid.node_points())` once and

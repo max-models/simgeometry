@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from mpiarray.grid import Grid
 
-from simgeometry import Circle, GeometryCollection, Grid, Rectangle, Tube
+from simgeometry import Circle, GeometryCollection, Rectangle, Tube
 
 
 def _electrodes(**kwargs):

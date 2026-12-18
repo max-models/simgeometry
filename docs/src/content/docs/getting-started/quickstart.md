@@ -6,7 +6,7 @@ description: Build a grid and query a shape with simgeometry.
 Install `simgeometry`, then use its geometry modules from Python:
 
 ```python
-from simgeometry.grid import Grid
+from mpiarray.grid import Grid
 from simgeometry.objects import Circle
 
 grid = Grid(ndim=2, lower_bound=(0, 0), upper_bound=(1, 1), num_gridpoints=(32, 32))

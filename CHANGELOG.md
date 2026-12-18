@@ -5,6 +5,14 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Removed
+
+- `Grid`, `BoundingBox` and `DomainDecomposition` (with `PositionDecomposition`,
+  `calculate_proc_sizes` and the decomposition views) moved to mpiarray: import them from
+  `mpiarray.grid`, `mpiarray.boundingbox` and `mpiarray.domain_decomposition`. `simgeometry`
+  no longer exports `Grid`. `Grid.show` and `Grid.show_3d` are gone: draw a grid with
+  `GeometryCollection({}, bounds=...).show(grid=grid)` (or `show_3d`).
+
 ### Added
 
 - `simgeometry/kernels/mesh_first_hits` and `mesh_inside` have CUDA versions: one thread
