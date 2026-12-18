@@ -1,23 +1,33 @@
 ---
 title: Geometry inspection and queries
-description: Plotting, sections, labelled sampling, surface queries and cut-edge geometry.
+description: Sections, labelled sampling, surface queries, cut-edge geometry and how to draw them.
 ---
 
-Install `simgeometry[plot]` for plotting, evaluation and surface meshing, or
-`simgeometry[interactive]` for the optional PyVista viewer, drawn with plasma-plots. The base package keeps
+Install `simgeometry[evaluate]` for labelled evaluation, `simgeometry[mesh]` for surface
+meshing and `simgeometry[clip]` for the outlines of Boolean shapes. The base package keeps
 NumPy, cunumpy, maybempi and mpiarray as its only runtime dependencies.
 
+simgeometry computes geometry and draws nothing. The figures come from
+[plasma-plots](https://max-models.github.io/plasma-plots/guides/geometry/)' `plasma_plots.geometry`,
+which reads what simgeometry returns (`outlines()`, `slice()`, `to_mesh()`, the points
+and normals of cut edges):
+
+```bash
+uv pip install "plasma-plots[pyvista,scene]" "simgeometry[clip,mesh]"
+```
+
 ```python
-from simgeometry import Circle, GeometryCollection, Sphere
+from plasma_plots.geometry import plot_section_3d, plot_shape, plot_shape_3d
+from simgeometry import Circle, Sphere
 
 ring = Circle((0, 0), 1) - Circle((0, 0), 0.4)
-ring.show()
+plot_shape(ring)
 
 shell = Sphere((0, 0, 0), 1) - Sphere((0, 0, 0), 0.4)
-shell.show_3d(opacity=0.5)
-shell.show(z=0.2)
-shell.slice(origin=(0, 0, 0), normal=(1, 1, 1)).show()
-shell.slice(origin=(0, 0, 0), normal=(1, 1, 1)).show_3d(backend="pyvista")
+plot_shape_3d(shell, opacity=0.5).show()
+plot_shape(shell, z=0.2)
+plot_shape(shell.slice(origin=(0, 0, 0), normal=(1, 1, 1)))
+plot_section_3d(shell.slice(origin=(0, 0, 0), normal=(1, 1, 1))).show()
 ```
 
 ## Coordinates and return values
@@ -64,9 +74,8 @@ between the plane and world space; the latter is an orthogonal projection.
 plane coordinates, sampled at `resolution` points per axis (outer boundaries
 counter-clockwise, holes clockwise, as for 2D Boolean shapes);
 `outlines(world=True)` maps them onto the plane as `(3, n)` arrays.
-`section.show_3d()` draws the section in context: the sliced shape translucently,
-the cutting plane over the shape's bounds and the outline on it
-(`backend="pyvista"` for an interactive view).
+plasma-plots' `plot_section_3d(section)` draws the section in context: the sliced shape
+translucently, the cutting plane over the shape's bounds and the outline on it.
 
 ### Construction and ownership
 
@@ -78,44 +87,46 @@ including nonuniform scales and reflections.
 
 Existing primitive `translate()` and `mirror()` methods remain in-place methods.
 A `GeometryCollection` retains references to its named objects. Its labels always
-follow insertion order. `styles={name: {"color": ..., "alpha": ...}}` supplies
-per-object colors and opacity to 3D plots; 2D label maps use the per-object colors
-and a shared opacity. Collection bounds are the viewing region, not a membership
+follow insertion order. `styles={name: {"color": ..., "opacity": ...}}` supplies
+per-object colors and opacity to the views of plasma-plots. Collection bounds are the viewing region, not a membership
 clip. Set explicit bounds if referenced objects will move beyond their original
 extent. Boolean bounds are conservative; they need not tightly bound the result.
 
-### Plotting
+### Drawing
 
-`show()` selects a 2D or 3D view; `show(z=...)` draws a slice.
-`plot(ax=...)` composes into existing axes without displaying.
-`show_3d()` supports opacity, wireframes, labels, normals, bounds and clipping.
-These return Matplotlib axes; use `display=False, save="image.png"` in scripts.
-Existing primitive 2D `plot()` methods keep their polygon drawing behavior.
+plasma-plots' `plasma_plots.geometry` has one view per kind of object:
 
-`domain.show(grid=True)` overlays its grid. `grid.show()` displays the grid itself.
-On other shapes/collections pass `grid=grid`. `nodes=True` adds grid node markers.
+| simgeometry or mpiarray object | View | Returns |
+| --- | --- | --- |
+| 1D or 2D shape, collection, section | `plot_shape(shape, ax=..., grid=..., nodes=...)` | Matplotlib axes |
+| Slice of a 3D shape | `plot_shape(shape, z=0.2)` (or `x=`, `y=`) | Matplotlib axes |
+| 3D shape, collection or domain | `plot_shape_3d(shape, opacity=..., clip=..., points=...)` | `pyvista.Plotter` |
+| Plane section in 3D | `plot_section_3d(section)` | `pyvista.Plotter` |
+| `SimulationDomain` | `plot_shape(domain, grid=True)`, `plot_shape_3d(domain, grid=True)` | axes or plotter |
+| mpiarray `Grid` | `plot_grid(grid)` | axes (2D) or plotter (3D) |
+| mpiarray `DomainDecomposition` | `plot_decomposition(decomposition, lower, upper, n, shape=...)` | axes (2D) or plotter (3D) |
+| `cut_edges(...)`, `bracketed_edge_geometry(...)` | `plot_crossings(edges, normals=..., nodes=...)` | axes or plotter |
+
+`plot_shape(ax=...)` draws into existing axes; save a figure with
+`ax.figure.savefig("image.png")`. A 3D view returns the PyVista plotter without showing it:
+call `.show()`, `.screenshot("image.png")`, or display it in a notebook with
+`plasma_plots.scene(plotter)`. `show(obj)` of `plasma_plots.geometry` picks the view from the
+object.
 
 For an interactive clipping-plane widget:
 
 ```python
-viewer = shell.show_3d(backend="pyvista", clip=True)
-viewer.close()
+plot_shape_3d(shell, clip=True).show()
 ```
 
-The PyVista backend returns a plotter owned by the caller. A static plane specified
-as `clip=(origin, normal)` retains its positive half-space. Clipping leaves an open
-surface and does not insert caps. Plotting meshes and normal arrows are faceted
-approximations; increase `resolution` to inspect small features. PyVista's
-[plane widget](https://docs.pyvista.org/api/plotting/_autosummary/pyvista.plotter.add_mesh_clip_plane)
-provides the interactive clipping behavior.
-
-Without `clip=True`, wireframes or extra PyVista options, the PyVista backend draws the
-surfaces with plasma-plots' `pyvista_surfaces`, one colour per object. For a collection
-with voltages, `color_by="voltage"` colours each conductor by its voltage at time `t`
-(other objects grey):
+A static plane specified as `clip=(origin, normal)` retains its positive half-space.
+Clipping leaves an open surface and does not insert caps. The surfaces and normal arrows
+are faceted approximations of `to_mesh()`; increase `resolution` to inspect small
+features. For a collection with voltages, `color_by="voltage"` colours each conductor by
+its voltage at time `t` (other objects grey):
 
 ```python
-viewer = lens.show_3d(backend="pyvista", color_by="voltage", t=0.0)
+plot_shape_3d(lens, color_by="voltage", t=0.0).show()
 ```
 
 `level_set_field(resolution=...)` samples the level set on a grid in the layout of
@@ -228,7 +239,7 @@ points returning `(m,)` spacings, which grades the vertices (fine near an apertu
 coarse far from it); see the
 [boundary outlines example](/simgeometry/examples/boundary-outlines/). Transformed 2D
 shapes transform their source's loops. Boolean 2D shapes (`a | b`, `a & b`, `a - b`,
-nested) have outlines through shapely (`pip install 'simgeometry[clip]'`): each operand
+nested) have outlines through shapely (`uv pip install 'simgeometry[clip]'`): each operand
 enters as the polygon of its own outline, so curved operands are approximated by inscribed
 polygons. Inverted operands, open curves and function objects have no outline to combine.
 `exact_outline` is true where the outline is the exact boundary (polygons, rectangles,
@@ -298,9 +309,10 @@ geometry preparation rather than repeated use in a solver timestep. Collection
 hits include each object's interfaces, including interfaces hidden by overlaps;
 Boolean shapes instead expose only the resulting solid's boundary.
 
-On a 3D grid, `show_3d()` on either result draws the translucent surface and the
-crossings, with `normals=True` the outward normals and with `nodes=True` the solid grid
-nodes; `backend="pyvista"` returns a PyVista plotter, otherwise Matplotlib 3D axes.
+plasma-plots' `plot_crossings(edges)` draws either result: on a 3D grid the translucent
+surface and the crossings in a PyVista scene, with `normals=True` the outward normals and
+with `nodes=True` the solid grid nodes; on a 2D grid, or one grid plane of a 3D grid
+(`z=...`), with Matplotlib.
 
 `shape.yee_fractions(grid)` gives the cut-cell geometry of a staggered (Yee) grid on the
 grid's nodes, 2D or 3D, for conformal finite-difference and finite-integration schemes

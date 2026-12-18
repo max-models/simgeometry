@@ -323,7 +323,7 @@ class TriangleMesh(Shape3D):
                 meshio = import_module("meshio")  # optional, not a dependency
             except ImportError as exc:
                 raise ImportError(
-                    f"reading {suffix} files needs meshio (pip install meshio)"
+                    f"reading {suffix} files needs meshio (uv pip install meshio)"
                 ) from exc
             data = meshio.read(path)
             vertices = np.asarray(data.points, dtype=float)[:, :3]

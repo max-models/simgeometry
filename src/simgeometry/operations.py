@@ -33,7 +33,7 @@ def _shapely():
         import shapely
     except ImportError as exc:  # pragma: no cover - depends on the environment
         raise ImportError(
-            "Outlines of Boolean shapes need shapely: pip install 'simgeometry[clip]'"
+            "Outlines of Boolean shapes need shapely: uv pip install 'simgeometry[clip]'"
         ) from exc
     return shapely
 

@@ -12,16 +12,19 @@ Originally developed for [Picnic](https://github.com/max-models/picnic).
 ## Install
 
 ``` bash
-pip install simgeometry
+uv add simgeometry
 ```
 
-For development, install this checkout with `pip install -e '.[test]'`.
+For development, install this checkout with `uv sync --extra dev`.
 NumPy, cunumpy, maybempi, mpiarray and scope-profiler are runtime
-dependencies. Matplotlib is optional. Install `simgeometry[plot]` for
-plotting, labelled evaluation and surface meshing, or
-`simgeometry[interactive]` for interactive 3D clipping with PyVista.
-Install `simgeometry[mpi]` for MPI, `simgeometry[pyccel]` for compiled
-CPU containment kernels, or `simgeometry[gpu]` for CUDA.
+dependencies. Install `simgeometry[evaluate]` for labelled evaluation,
+`simgeometry[mesh]` for surface meshing, `simgeometry[clip]` for the
+outlines of Boolean shapes, `simgeometry[mpi]` for MPI,
+`simgeometry[pyccel]` for compiled CPU containment kernels, or
+`simgeometry[gpu]` for CUDA. simgeometry draws nothing:
+[plasma-plots](https://github.com/max-models/plasma-plots) draws its
+shapes, sections, grids and crossings (`plasma_plots.geometry`, with
+`plasma-plots[pyvista]` for 3D scenes).
 
 ## Example
 
@@ -46,9 +49,18 @@ accelerated particle boundary implementation with
 from simgeometry import Sphere
 
 shell = Sphere((0, 0, 0), 1) - Sphere((0, 0, 0), 0.4)
-shell.show_3d(opacity=0.6)
-shell.slice(z=0.2).show()
 inside = shell.evaluate(x=[0, 0.8], y=0, z=0)
+section = shell.slice(z=0.2)  # a 2D shape in the plane z = 0.2
+mesh = shell.to_mesh(resolution=48)  # vertices and triangles of the surface
+```
+
+Draw them with plasma-plots:
+
+``` python
+from plasma_plots.geometry import plot_shape, plot_shape_3d
+
+plot_shape_3d(shell, opacity=0.6).show()  # a PyVista scene
+plot_shape(shell, z=0.2)  # the section, with Matplotlib
 ```
 
 Shapes support named collections, Boolean operations, affine transforms,
@@ -85,20 +97,23 @@ builds an Einzel lens.
 ## Preview a domain decomposition
 
 ``` python
-from simgeometry import Sphere
 from mpiarray.domain_decomposition import DomainDecomposition
+from plasma_plots.geometry import plot_decomposition
+from simgeometry import Sphere
 
 preview = DomainDecomposition.preview(8, decompose=[True, True, True])
 preview.proc_sizes  # [2, 2, 2], as on 8 MPI ranks
 boxes = preview.subdomain_boxes((0, 0, 0), (2, 1, 1), (33, 17, 17))
-preview.show_3d((0, 0, 0), (2, 1, 1), (33, 17, 17), shape=Sphere((1, 0.5, 0.5), 0.35))
+plot_decomposition(
+    preview, (0, 0, 0), (2, 1, 1), (33, 17, 17), shape=Sphere((1, 0.5, 0.5), 0.35)
+).show()
 ```
 
 `DomainDecomposition.preview(size)` computes the split a `size`-rank run
 would use without a communicator, for inspection and planning: index
-ranges, subdomains and owner ranks for every rank. `show_3d` draws one
-box per rank (with `mpiarray[interactive]`) and `show` one rectangle per
-rank of a 2D decomposition. See the [parallel grids
+ranges, subdomains and owner ranks for every rank. plasma-plots’
+`plot_decomposition` draws one box per rank, or one rectangle per rank
+of a 2D decomposition. See the [parallel grids
 example](https://max-models.github.io/simgeometry/examples/parallel-grids/).
 
 ## Profiling
@@ -122,7 +137,7 @@ or `SCOPE_PROFILER_ENABLE_TAGS=simgeometry`, or
 ## Development
 
 ``` bash
-pytest src/simgeometry/tests
+uv run pytest src/simgeometry/tests
 ```
 
 Documentation: <https://max-models.github.io/simgeometry/>
