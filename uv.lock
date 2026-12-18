@@ -2955,7 +2955,7 @@ wheels = [
 [[package]]
 name = "mpiarray"
 version = "0.2.1"
-source = { git = "https://github.com/max-models/mpiarray?branch=max%2Fmodest-pasteur-clkf6y#ccf53b998dadc6abe57a35aa0b1d3288ed5e6802" }
+source = { git = "https://github.com/max-models/mpiarray?branch=devel#85f41ec355d6732d324b4500ac7f9dcc25d15507" }
 dependencies = [
     { name = "cunumpy" },
     { name = "maybempi" },
@@ -5682,7 +5682,7 @@ requires-dist = [
     { name = "mlx", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'metal'" },
     { name = "mpi4py", marker = "extra == 'mpi'" },
     { name = "mpi4py", marker = "extra == 'test'" },
-    { name = "mpiarray", git = "https://github.com/max-models/mpiarray?branch=max%2Fmodest-pasteur-clkf6y" },
+    { name = "mpiarray", git = "https://github.com/max-models/mpiarray?branch=devel" },
     { name = "nbclient", marker = "extra == 'docs'", specifier = ">=0.11" },
     { name = "nbformat", marker = "extra == 'docs'", specifier = ">=5.11.1" },
     { name = "numpy" },
