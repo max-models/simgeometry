@@ -37,13 +37,30 @@ from simgeometry.objects.polygon import Polygon
 Array = Any
 
 
-def _c_ordered(points: Array) -> Array:
-    """``points`` as a float ``(2, N)`` array with C strides, copied only if needed.
+def _rows_indices(rows: Array) -> Array:
+    """``rows`` as int64 indices; booleans and floats raise ``TypeError``.
 
-    A ``(2, 1)`` column picked by fancy indexing keeps Fortran strides that NumPy
+    An empty list or tuple (which NumPy makes float64) is an empty selection.
+    """
+    rows = xp.asarray(rows)
+    if rows.shape == (0,):
+        return xp.empty(0, dtype=xp.int64)
+    if rows.dtype.kind not in ("i", "u"):
+        raise TypeError(f"rows must be integer indices, got {rows.dtype}")
+    return xp.asarray(rows, dtype=xp.int64)
+
+
+def _c_ordered(points: Array, field: str = "positions") -> Array:
+    """``points`` as a float32 or float64 ``(2, N)`` array with C strides.
+
+    The dtype is kept (no float64 copy); a copy is made only for strides. A
+    ``(2, 1)`` column picked by fancy indexing keeps Fortran strides that NumPy
     still flags as C-contiguous; Pyccel checks the strides.
     """
-    points = xp.ascontiguousarray(xp.asarray(points, dtype=float))
+    points = xp.asarray(points)
+    if points.dtype not in (np.float32, np.float64):
+        raise TypeError(f"{field} must be float32 or float64, got {points.dtype}")
+    points = xp.ascontiguousarray(points)
     itemsize = points.dtype.itemsize
     if tuple(points.strides) != (points.shape[1] * itemsize, itemsize):
         points = points.copy(order="C")
@@ -104,6 +121,7 @@ class PolygonObjects:
             r"$\tau_k$ from `object_hit_times`: a crossing in $(0, 1]$, 0 for an end inside, 2 for no hit; strictly smaller wins, so the lower slot wins a tie, and an end inside beats every crossing",
             "without a start, or for a step longer than `sweep_length` (wrapped or reinjected), only the end counts",
             "packed: `Polygon` and the two plates of `Aperture2D`; other objects are left out",
+            "marker `positions` and `start` are float32 or float64 of the same dtype; the host versions compute in float64, the CUDA float32 instance in float32; geometry stays float64",
             "returns the object only, not the hit point, edge or normal (those come from `crossings`); cost O(edges) per marker and unboxed object",
         ),
         components=("simgeometry.kernels.polygon_hits.object_hit_times",),
@@ -120,27 +138,39 @@ class PolygonObjects:
         """Absorb the alive markers that end in, or step through, an object.
 
         Args:
-            positions: The marker positions after the step, ``(2, N)``.
+            positions: The marker positions after the step, ``(2, N)``, float32
+                or float64 (kept as it is: no float64 copy).
             alive: ``(N,)`` booleans; absorbed markers are set to False.
-            start: The positions before the step, ``(2, N)``; without it only
-                the end points count.
-            rows: The markers to test (default: all ``N``).
+            start: The positions before the step, ``(2, N)``, same dtype as
+                ``positions``; without it only the end points count.
+            rows: The markers to test, integer indices (default: all ``N``);
+                a boolean mask or floating rows raise ``TypeError``.
             sweep_length: Steps longer than this count by their end only (e.g.
                 steps wrapped by a periodic side).
 
         Returns:
             ``hit``, one entry per row: the slot of the object it hit (the
             object ``objects[index[hit]]``), or -1.
+
+        Raises:
+            TypeError: If ``positions`` (or ``start``) is not float32 or
+                float64, their dtypes differ, or ``rows`` is not integer.
         """
         from simgeometry.kernels.absorb_polygons_2d import kernel
 
-        positions = _c_ordered(positions)
-        if rows is None:
-            rows = xp.arange(positions.shape[1], dtype=xp.int64)
-        rows = xp.asarray(rows, dtype=xp.int64)
+        positions = _c_ordered(positions, "positions")
         use_start = start is not None
         if use_start:
-            start = _c_ordered(start)
+            start = _c_ordered(start, "start")
+            if start.dtype != positions.dtype:
+                raise TypeError(
+                    "positions and start must have the same dtype, "
+                    f"got {positions.dtype} and {start.dtype}"
+                )
+        if rows is None:
+            rows = xp.arange(positions.shape[1], dtype=xp.int64)
+        else:
+            rows = _rows_indices(rows)
         hit = xp.empty(rows.shape[0], dtype=xp.int64)
         if rows.shape[0] == 0:
             return hit

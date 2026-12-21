@@ -11,6 +11,18 @@ import numpy as np
 from simgeometry.kernels.polygon_hits import first_hits
 
 
+def _check_markers(positions: np.ndarray, start: np.ndarray) -> None:
+    """The marker arrays are float32 or float64, of the same dtype."""
+    for name, points in (("positions", positions), ("start", start)):
+        if points.dtype not in (np.float32, np.float64):
+            raise TypeError(f"{name} must be float32 or float64, got {points.dtype}")
+    if start.dtype != positions.dtype:
+        raise TypeError(
+            "positions and start must have the same dtype, "
+            f"got {positions.dtype} and {start.dtype}"
+        )
+
+
 def absorb_polygons_2d(
     positions: np.ndarray,
     start: np.ndarray,
@@ -29,9 +41,13 @@ def absorb_polygons_2d(
     hit: np.ndarray,
 ) -> None:
     """Absorb the alive markers ``rows`` that hit an object; ``hit[i]`` is its index."""
-    x1, y1 = positions[0, rows], positions[1, rows]
+    _check_markers(positions, start)
+    # float64 arithmetic as in the Pyccel version (only the tested rows are read)
+    x1 = np.asarray(positions[0, rows], dtype=np.float64)
+    y1 = np.asarray(positions[1, rows], dtype=np.float64)
     if use_start == 1:
-        x0, y0 = start[0, rows], start[1, rows]
+        x0 = np.asarray(start[0, rows], dtype=np.float64)
+        y0 = np.asarray(start[1, rows], dtype=np.float64)
         sweep = (sweep_length > 0.0) & (
             (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) <= sweep_length * sweep_length
         )

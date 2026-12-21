@@ -16,14 +16,19 @@ own loop (picnic's ``push_electrostatic_2d``); ``polygon_hit.cuh`` and
 ``polygon_hits.py`` are its CUDA and NumPy forms.
 """
 
+from typing import TypeVar
+
 import numpy as np
 
 from simgeometry.kernels.polygon_hit_pyccel import object_hit_time, polygon_bounds
 
+#: The markers' element type: float32 or float64 storage, float64 arithmetic.
+S = TypeVar("S", "float32", "float64")  # noqa: F821 -- Pyccel types
+
 
 def absorb_polygons_2d(
-    positions: "float[:,:]",
-    start: "float[:,:]",
+    positions: "S[:,:]",  # noqa: F821
+    start: "S[:,:]",  # noqa: F821
     rows: "int[:]",
     use_start: int,
     sweep_length: float,
@@ -40,10 +45,12 @@ def absorb_polygons_2d(
 ) -> None:
     """Absorb the alive markers ``rows`` that hit an object; ``hit[i]`` is its index.
 
-    ``positions`` and ``start`` are ``(2, N)``; ``hit`` has one entry per row
-    (-1: no hit). With ``use_start == 1`` a step from ``start`` no longer than
-    ``sweep_length`` is also tested for crossings (a longer one was wrapped by
-    a periodic side or reinjected, and only its end counts). An object with
+    ``positions`` and ``start`` are ``(2, N)`` in the same dtype, float32 or
+    float64; both instances compute in float64 (the float32 one only shrinks
+    the storage); ``hit`` has one entry per row (-1: no hit). With
+    ``use_start == 1`` a step from ``start`` no longer than ``sweep_length`` is
+    also tested for crossings (a longer one was wrapped by a periodic side or
+    reinjected, and only its end counts). An object with
     ``object_boxed[k] == 1`` is skipped by steps outside its box
     ``object_lower[k]``..``object_upper[k]``.
     """
@@ -61,14 +68,14 @@ def absorb_polygons_2d(
         hit[index] = -1
         if not alive[marker]:
             continue
-        x1 = positions[0, marker]
-        y1 = positions[1, marker]
+        x1 = float(positions[0, marker])
+        y1 = float(positions[1, marker])
         x0 = x1
         y0 = y1
         sweep = 0
         if use_start == 1:
-            x0 = start[0, marker]
-            y0 = start[1, marker]
+            x0 = float(start[0, marker])
+            y0 = float(start[1, marker])
             if (
                 sweep_length > 0.0
                 and (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)
