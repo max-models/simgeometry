@@ -478,6 +478,9 @@ def test_absorb_rejects_boolean_or_float_rows():
             packed.absorb(points, alive.copy(), rows=rows)
     hit = packed.absorb(points, alive.copy(), rows=np.array([0, 2], dtype=np.int32))
     np.testing.assert_array_equal(hit, [0, 0])
+    for rows in ([], (), np.zeros(0, dtype=bool), np.zeros(0, dtype=float)):
+        hit = packed.absorb(points, alive.copy(), rows=rows)
+        assert hit.shape == (0,) and hit.dtype == np.int64
 
 
 @pytest.mark.parametrize("dtype", [np.float64, np.float32])

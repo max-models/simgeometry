@@ -38,8 +38,13 @@ Array = Any
 
 
 def _rows_indices(rows: Array) -> Array:
-    """``rows`` as int64 indices; booleans and floats raise ``TypeError``."""
+    """``rows`` as int64 indices; booleans and floats raise ``TypeError``.
+
+    An empty list or tuple (which NumPy makes float64) is an empty selection.
+    """
     rows = xp.asarray(rows)
+    if rows.shape == (0,):
+        return xp.empty(0, dtype=xp.int64)
     if rows.dtype.kind not in ("i", "u"):
         raise TypeError(f"rows must be integer indices, got {rows.dtype}")
     return xp.asarray(rows, dtype=xp.int64)
