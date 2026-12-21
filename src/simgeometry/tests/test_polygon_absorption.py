@@ -11,7 +11,7 @@ import pytest
 from simgeometry.kernels.absorb_polygons_2d import kernel as absorb_polygons_2d
 from simgeometry.kernels.contains_polygon_2d import kernel as contains_polygon_2d
 from simgeometry.objects import Aperture2D, Circle, Polygon
-from simgeometry.polygon_objects import object_polygons, polygon_objects
+from simgeometry.polygon_objects import _c_ordered, object_polygons, polygon_objects
 
 # two plates of an aperture (one object), a triangle, and an inverted square
 PLATE_LOW = [(4.0, 0.0), (4.0, 3.0), (5.0, 3.0), (5.0, 0.0)]
@@ -73,11 +73,13 @@ def _random_steps(n, seed, step=1.5):
     return start, end
 
 
+@pytest.mark.parametrize("dtype", [np.float64, np.float32])
 @pytest.mark.parametrize("implementation", IMPLEMENTATIONS[1:])
 @pytest.mark.parametrize("use_start", [0, 1])
-def test_pyccel_version_matches_numpy(implementation, use_start):
+def test_pyccel_version_matches_numpy(implementation, use_start, dtype):
     n = 1500
     start, end = _random_steps(n, seed=1)
+    start, end = start.astype(dtype), end.astype(dtype)
     alive = np.random.default_rng(2).random(n) > 0.1
     rows = np.flatnonzero(np.random.default_rng(3).random(n) > 0.3)
     results = [
@@ -91,6 +93,21 @@ def test_pyccel_version_matches_numpy(implementation, use_start):
     # dead rows are never hit, and every hit row dies
     np.testing.assert_array_equal(hit[~alive[rows]], -1)
     assert not results[0][0][rows[hit >= 0]].any()
+    if dtype is np.float32:
+        # both host versions compute in float64, so the float32 storage gives
+        # exactly the float64 result of the same rounded positions
+        expected_alive, expected_hit = _absorb(
+            "numpy",
+            end.astype(np.float64),
+            start.astype(np.float64),
+            rows,
+            use_start,
+            3.0,
+            OBJECTS,
+            alive,
+        )
+        np.testing.assert_array_equal(results[0][0], expected_alive)
+        np.testing.assert_array_equal(results[0][1], expected_hit)
 
 
 @pytest.mark.parametrize("implementation", IMPLEMENTATIONS)
@@ -144,8 +161,9 @@ def test_ends_match_contains_polygon():
     np.testing.assert_array_equal(alive, first < 0)
 
 
+@pytest.mark.parametrize("dtype", [np.float64, np.float32])
 @pytest.mark.parametrize("use_start", [0, 1])
-def test_cuda_version_matches_numpy_in_emulation(use_start):
+def test_cuda_version_matches_numpy_in_emulation(use_start, dtype):
     """The CUDA source, compiled as C++ and run serially, against the NumPy version."""
     from cunumpy.kernel_testing import emulate_cuda_kernel, emulation_compiler
 
@@ -153,6 +171,7 @@ def test_cuda_version_matches_numpy_in_emulation(use_start):
         pytest.skip("no C++ compiler")
     n = 400
     start, end = _random_steps(n, seed=13)
+    start, end = start.astype(dtype), end.astype(dtype)
     rows = np.flatnonzero(np.random.default_rng(14).random(n) > 0.2).astype(np.int64)
     alive = np.random.default_rng(15).random(n) > 0.1
     expected_alive, expected_hit = _absorb(
@@ -160,8 +179,9 @@ def test_cuda_version_matches_numpy_in_emulation(use_start):
     )
     emulated_alive = alive.astype(np.int8)
     hit = np.full(rows.shape[0], 99, dtype=np.int64)
+    instance = absorb_polygons_2d.cuda_kernel.instantiate(Real=np.dtype(dtype).type)
     emulate_cuda_kernel(
-        absorb_polygons_2d.cuda_kernel,
+        instance,
         end,
         start,
         rows,
@@ -221,12 +241,106 @@ def test_absorb_takes_a_step_longer_than_the_plate_thickness():
     np.testing.assert_array_equal(hit, [-1, -1, -1, -1])
 
 
-def test_absorb_takes_a_single_column_with_fortran_strides():
+@pytest.mark.parametrize("dtype", [np.float64, np.float32])
+def test_absorb_takes_a_single_column_with_fortran_strides(dtype):
     packed = polygon_objects([Polygon(TRIANGLE)])
-    points = np.array([[8.0, 0.0], [5.0, 0.0]])[:, [0]]  # (2, 1), F strides
-    start = np.array([[6.0, 0.0], [5.0, 0.0]])[:, [0]]
+    points = np.array([[8.0, 0.0], [5.0, 0.0]], dtype=dtype)[:, [0]]  # (2, 1)
+    start = np.array([[6.0, 0.0], [5.0, 0.0]], dtype=dtype)[:, [0]]
     hit = packed.absorb(points, np.ones(1, dtype=bool), start=start)
     np.testing.assert_array_equal(hit, [0])
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32])
+def test_marker_dtypes_float32_and_float64(dtype):
+    """Both marker dtypes pass through absorb and the kernel without a float64 copy."""
+    packed = polygon_objects([Polygon(TRIANGLE)])
+    start = np.array([[6.0], [5.0]], dtype=dtype)
+    end = np.array([[8.0], [5.0]], dtype=dtype)
+    assert _c_ordered(end) is end  # C-contiguous points are not copied or cast
+    alive = np.ones(1, dtype=bool)
+    hit = packed.absorb(end, alive, start=start)
+    np.testing.assert_array_equal(hit, [0])
+    np.testing.assert_array_equal(alive, [False])
+    # the float32 and float64 paths classify the same steps the same way
+    expected = packed.absorb(
+        end.astype(np.float64), np.ones(1, dtype=bool), start=start.astype(np.float64)
+    )
+    np.testing.assert_array_equal(hit, expected)
+    # direct kernel call in both dtypes and implementations
+    for name in ("numpy", "python", "pyccel"):
+        if name == "pyccel" and importlib.util.find_spec("pyccel") is None:
+            continue
+        absorbed, hits = _absorb(
+            name,
+            end,
+            start,
+            np.array([0], dtype=np.int64),
+            1,
+            3.0,
+            OBJECTS,
+            np.ones(1, dtype=bool),
+        )
+        assert hits[0] >= 0 and not absorbed.any()
+
+
+@pytest.mark.parametrize("implementation", ["numpy", "pyccel"])
+def test_marker_dtypes_are_rejected(implementation):
+    """Non-floating or mixed positions/start dtypes raise TypeError naming the dtype."""
+    if implementation == "pyccel" and importlib.util.find_spec("pyccel") is None:
+        pytest.skip("needs pyccel")
+    packed = polygon_objects([Polygon(TRIANGLE)])
+    points = np.array([[8.0], [5.0]])
+    alive = np.ones(1, dtype=bool)
+    with pytest.raises(TypeError, match="float32 or float64"):
+        packed.absorb(points.astype(np.int64), alive)
+    with pytest.raises(TypeError, match="same dtype"):
+        packed.absorb(points, alive, start=points.astype(np.float32))
+    rows = np.array([0], dtype=np.int64)
+    hit = np.full(1, 99, dtype=np.int64)
+    dtype_message = "float32 or float64" if implementation == "numpy" else None
+    mismatch_message = "same dtype" if implementation == "numpy" else None
+    with xp.kernels.use_host_kernel_implementation(implementation):
+        with pytest.raises(TypeError, match=dtype_message):
+            absorb_polygons_2d(
+                points.astype(np.int64),
+                points.astype(np.int64),
+                rows,
+                0,
+                0.0,
+                *OBJECTS,
+                alive.copy(),
+                hit,
+            )
+        with pytest.raises(TypeError, match=mismatch_message):
+            absorb_polygons_2d(
+                points.astype(np.float32),
+                points,
+                rows,
+                0,
+                0.0,
+                *OBJECTS,
+                alive.copy(),
+                hit,
+            )
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32])
+def test_absorb_empty_rows_and_non_finite_positions(dtype):
+    """No rows is a no-op; NaN and inf positions are never absorbed."""
+    packed = polygon_objects([Polygon(TRIANGLE)])
+    alive = np.array([True, True, True])
+    positions = np.array([[np.nan, np.inf, 8.0], [5.0, 5.0, -np.inf]], dtype=dtype)
+    hit = packed.absorb(positions, alive)
+    np.testing.assert_array_equal(hit, [-1, -1, -1])
+    np.testing.assert_array_equal(alive, [True, True, True])
+    hit = packed.absorb(positions, alive, rows=np.zeros(0, dtype=np.int64))
+    assert hit.shape == (0,) and hit.dtype == np.int64
+    np.testing.assert_array_equal(alive, [True, True, True])
+
+
+def test_the_cuda_versions_are_templates_over_the_marker_dtype():
+    assert absorb_polygons_2d.cuda_kernel.deduced == {"Real": "positions"}
+    assert absorb_polygons_2d.cuda_kernel.parameter_names[:2] == ("positions", "start")
 
 
 FAKE_CUPY_CODE = """
@@ -242,17 +356,22 @@ objects = [Aperture2D.slit(4.5, 2.0, 0.1, 5.0, position=5.0), Polygon(
 rng = np.random.default_rng(0)
 start = rng.uniform(0.0, 10.0, (2, 300))
 end = start + rng.normal(scale=1.5, size=(2, 300))
-results = []
+results = {}
 for backend in ("numpy", "cupy"):
-    with xp.use_backend(backend, strict=True), emulated_launches():
-        packed = polygon_objects(objects)
-        alive = xp.ones(300, dtype=bool)
-        hit = packed.absorb(xp.asarray(end), alive, start=xp.asarray(start))
-        assert (backend == "cupy") == xp.is_gpu(hit)
-        results.append((xp.to_numpy(hit), xp.to_numpy(alive)))
-assert set(np.unique(results[0][0])) == {-1, 0, 1}
-for a, b in zip(*results):
-    assert np.array_equal(a, b)
+    for dtype in (np.float64, np.float32):
+        with xp.use_backend(backend, strict=True), emulated_launches():
+            packed = polygon_objects(objects)
+            alive = xp.ones(300, dtype=bool)
+            end_d, start_d = end.astype(dtype), start.astype(dtype)
+            hit = packed.absorb(xp.asarray(end_d), alive, start=xp.asarray(start_d))
+            assert (backend == "cupy") == xp.is_gpu(hit)
+            results[backend, dtype.__name__] = (xp.to_numpy(hit), xp.to_numpy(alive))
+assert set(np.unique(results["numpy", "float64"][0])) == {-1, 0, 1}
+for dtype in ("float64", "float32"):
+    for a, b in zip(results["numpy", dtype], results["cupy", dtype]):
+        assert np.array_equal(a, b)
+    for a, b in zip(results["numpy", "float64"], results["numpy", dtype]):
+        assert np.array_equal(a, b)
 print("ok")
 """
 

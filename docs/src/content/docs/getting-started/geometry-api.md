@@ -291,9 +291,14 @@ the alive markers that end inside an object or whose step crosses one of its edg
 so a step longer than a plate's thickness is caught. It sets `alive` to false for them and
 returns, per marker, the slot of the object met first along the step (`packed.index[slot]`
 is its position in `objects`; -1 for none). `sweep_length=` makes longer steps (wrapped by a
-periodic side) count by their end only. The kernel, `simgeometry.kernels.absorb_polygons_2d`,
-has Pyccel, NumPy and CUDA versions; `polygon_hit.cuh` and `polygon_hits.py` next to it
-are the hit test for kernels of other packages that fuse it into their own loops.
+periodic side) count by their end only. `positions` and `start` are `float32` or
+`float64` arrays of the same dtype (other dtypes raise `TypeError`): `absorb` keeps the
+dtype for the kernel, with no `float64` copy of float32 markers. The geometry (`vertices`
+and the object boxes) stays `float64`. The kernel, `simgeometry.kernels.absorb_polygons_2d`,
+has Pyccel, NumPy and CUDA versions: the Pyccel and NumPy versions compute in `float64`
+from the stored markers, and the CUDA version is templated on the marker type, with its
+`float32` instance computing in `float32`; `polygon_hit.cuh` and `polygon_hits.py` next to
+it are the hit test for kernels of other packages that fuse it into their own loops.
 
 `simgeometry.cut_edges.bracketed_edge_geometry()` is the batched geometry path for
 Picnic's Shortley–Weller stencil. It visits fluid nodes with solid neighbours and
