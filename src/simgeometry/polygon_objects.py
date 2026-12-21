@@ -37,7 +37,15 @@ from simgeometry.objects.polygon import Polygon
 Array = Any
 
 
-def _c_ordered(points: Array) -> Array:
+def _rows_indices(rows: Array) -> Array:
+    """``rows`` as int64 indices; booleans and floats raise ``TypeError``."""
+    rows = xp.asarray(rows)
+    if rows.dtype.kind not in ("i", "u"):
+        raise TypeError(f"rows must be integer indices, got {rows.dtype}")
+    return xp.asarray(rows, dtype=xp.int64)
+
+
+def _c_ordered(points: Array, field: str = "positions") -> Array:
     """``points`` as a float32 or float64 ``(2, N)`` array with C strides.
 
     The dtype is kept (no float64 copy); a copy is made only for strides. A
@@ -46,9 +54,7 @@ def _c_ordered(points: Array) -> Array:
     """
     points = xp.asarray(points)
     if points.dtype not in (np.float32, np.float64):
-        raise TypeError(
-            f"marker positions must be float32 or float64, got {points.dtype}"
-        )
+        raise TypeError(f"{field} must be float32 or float64, got {points.dtype}")
     points = xp.ascontiguousarray(points)
     itemsize = points.dtype.itemsize
     if tuple(points.strides) != (points.shape[1] * itemsize, itemsize):
@@ -132,7 +138,8 @@ class PolygonObjects:
             alive: ``(N,)`` booleans; absorbed markers are set to False.
             start: The positions before the step, ``(2, N)``, same dtype as
                 ``positions``; without it only the end points count.
-            rows: The markers to test (default: all ``N``).
+            rows: The markers to test, integer indices (default: all ``N``);
+                a boolean mask or floating rows raise ``TypeError``.
             sweep_length: Steps longer than this count by their end only (e.g.
                 steps wrapped by a periodic side).
 
@@ -142,14 +149,14 @@ class PolygonObjects:
 
         Raises:
             TypeError: If ``positions`` (or ``start``) is not float32 or
-                float64, or their dtypes differ.
+                float64, their dtypes differ, or ``rows`` is not integer.
         """
         from simgeometry.kernels.absorb_polygons_2d import kernel
 
-        positions = _c_ordered(positions)
+        positions = _c_ordered(positions, "positions")
         use_start = start is not None
         if use_start:
-            start = _c_ordered(start)
+            start = _c_ordered(start, "start")
             if start.dtype != positions.dtype:
                 raise TypeError(
                     "positions and start must have the same dtype, "
@@ -157,7 +164,8 @@ class PolygonObjects:
                 )
         if rows is None:
             rows = xp.arange(positions.shape[1], dtype=xp.int64)
-        rows = xp.asarray(rows, dtype=xp.int64)
+        else:
+            rows = _rows_indices(rows)
         hit = xp.empty(rows.shape[0], dtype=xp.int64)
         if rows.shape[0] == 0:
             return hit
