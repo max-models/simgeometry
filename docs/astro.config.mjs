@@ -39,6 +39,7 @@ export default defineDocs({
 			'simgeometry.kernels.polygon_hits': 'Polygon hit test',
 			'simgeometry.kernels.triangle_hits': 'Triangle hit test',
 			'simgeometry.polygon_objects': 'Swept absorption',
+			'simgeometry.solid_records': 'Solid records',
 			'simgeometry.queries': 'Edge crossings',
 			'simgeometry.cut_edges': 'Cut edges',
 			'simgeometry.fractions': 'Cut-cell fractions',
