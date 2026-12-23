@@ -300,6 +300,24 @@ from the stored markers, and the CUDA version is templated on the marker type, w
 `float32` instance computing in `float32`; `polygon_hit.cuh` and `polygon_hits.py` next to
 it are the hit test for kernels of other packages that fuse it into their own loops.
 
+For 3D solids inside a kernel's own loop, `simgeometry.solid_records.solid_records(shape)`
+gives a `Cuboid`, `Sphere`, `Cylinder`, `Tube` or `Cone` without a fillet, or a union of
+them, as rows of numbers (`None` for every other shape: use `contains_points`).
+`simgeometry_containing_record` of `simgeometry/kernels/solid_records.cuh` tests a point with
+them in CUDA, in `float32` or `float64`, and returns the first record that contains it;
+`containing_record` is the same test in NumPy, and `scale_records` moves the records to
+other units:
+
+```python
+import numpy as np
+from simgeometry import Sphere, Tube
+from simgeometry.solid_records import containing_record, solid_records
+
+records = solid_records(Sphere((0, 0, 0), 1.0) | Tube((0, 0, 1), (0, 0, 2), 0.5, 1.0))
+points = np.array([[0.0, 0.7, 3.0], [0.0, 0.0, 0.0], [0.0, 1.5, 0.0]])
+containing_record(records, points)  # array([ 0,  1, -1])
+```
+
 `simgeometry.cut_edges.bracketed_edge_geometry()` is the batched geometry path for
 Picnic's Shortley–Weller stencil. It visits fluid nodes with solid neighbours and
 assumes a single crossing in each bracket. Fractions have no numerical lower clamp.
