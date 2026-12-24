@@ -258,6 +258,9 @@ def test_the_field_on_the_surface_is_the_value_just_inside(name) -> None:
     everywhere = host(magnet.magnetic_field(special_points(name)))
     assert np.all(np.isfinite(everywhere))
     assert np.abs(everywhere).max() < 20
+    with np.errstate(divide="raise", invalid="raise"):
+        middle = host(magnet.vector_potential(np.reshape(shape.midpoint, (3, 1))))
+    np.testing.assert_allclose(middle, 0, atol=1e-15)
 
 
 def test_the_field_on_an_edge_is_taken_just_inside() -> None:
@@ -333,6 +336,72 @@ def test_a_shape_rotated_twice() -> None:
         np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-13)
 
 
+def far_reference(shape, points):
+    """B and A far away: the dipoles of a Gauss quadrature over the volume of the shape."""
+    x, w = np.polynomial.legendre.leggauss(4)
+    if isinstance(shape, Cuboid):
+        half = 0.5 * host(shape.side_lengths)
+        nodes = np.stack([c.ravel() for c in np.meshgrid(*(h * x for h in half))])
+        weights = np.prod([c.ravel() for c in np.meshgrid(*(h * w for h in half))], 0)
+    else:
+        inner = getattr(shape, "inner_radius", 0.0)
+        outer = shape.outer_radius if inner else shape.radius
+        rho = 0.5 * (outer + inner) + 0.5 * (outer - inner) * x
+        phi = 2 * np.pi * np.arange(8) / 8
+        grid = np.meshgrid(rho, phi, 0.5 * shape.length * x, indexing="ij")
+        r, f, z = (c.ravel() for c in grid)
+        weights = np.einsum("i,j,k->ijk", w * rho, np.ones(8), w).ravel()
+        weights *= np.pi / 16 * (outer - inner) * shape.length
+        axis = np.asarray(shape.axis)
+        first = np.cross(axis, (1.0, 0.3, 0.0))
+        first /= np.linalg.norm(first)
+        frame = np.stack([first, np.cross(axis, first), axis], axis=1)
+        nodes = frame @ np.stack([r * np.cos(f), r * np.sin(f), z])
+    np.testing.assert_allclose(weights.sum(), shape.volume(), rtol=1e-12)
+    j = np.asarray(OBLIQUE)
+    d = points[:, :, None] - nodes[:, None, :]
+    distance = np.linalg.norm(d, axis=0)
+    n = d / distance
+    b = 3 * n * np.einsum("i,ijk->jk", j, n) - j[:, None, None]
+    a = np.cross(j, n, axisb=0, axisc=0)
+    return (
+        np.sum(weights * b / distance**3, axis=-1) / (4 * np.pi),
+        np.sum(weights * a / distance**2, axis=-1) / (4 * np.pi),
+    )
+
+
+# each centred in the origin, with half the diagonal of its box (of its own axes)
+FAR_SHAPES = {
+    "cube": (Cuboid((0, 0, 0), (1, 1, 1)), 0.866),
+    "cuboid": (Cuboid((0, 0, 0), (1.0, 0.6, 1.4)), 0.911),
+    "plate": (Cuboid((0, 0, 0), (1, 1, 0.05)), 0.708),
+    "disc": (Cylinder((0, 0, -0.05), (0, 0, 0.05), 1.0), 1.0),
+    "rod": (Cylinder((-1, -2, -2), (1, 2, 2), 0.3), 3.015),
+    "tube": (Tube((0, 0, -0.25), (0, 0, 0.25), 0.8, 1.0), 1.031),
+    "thin ring": (Tube((0, 0, -0.01), (0, 0, 0.01), 0.99, 1.0), 1.0),
+}
+
+
+@pytest.mark.parametrize("name", list(FAR_SHAPES))
+def test_the_error_on_both_sides_of_the_change_to_the_series(name) -> None:
+    shape, half_diagonal = FAR_SHAPES[name]
+    tolerance = 1e-5 if name == "thin ring" else 2e-6
+    magnet = Magnet(shape, OBLIQUE)
+    directions = np.random.default_rng(9).normal(size=(3, 60))
+    directions[:, :4] = np.array([[1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1]]).T
+    directions /= np.linalg.norm(directions, axis=0)
+    for distance in (30, 49, 51, 70, 150, 3000):
+        points = distance * half_diagonal * directions
+        reference = far_reference(shape, points)
+        for quantity, expected in zip(
+            ("magnetic_field", "vector_potential"), reference
+        ):
+            error = host(getattr(magnet, quantity)(points)) - expected
+            # A vanishes along the polarization: relative to the largest of all directions
+            scale = np.linalg.norm(expected, axis=0).max()
+            assert np.linalg.norm(error, axis=0).max() < tolerance * scale, distance
+
+
 @pytest.mark.parametrize("name", ["cuboid", "cylinder", "tube"])
 def test_very_far_away_it_is_a_dipole(name) -> None:
     shape = shapes()[name]
@@ -342,13 +411,13 @@ def test_very_far_away_it_is_a_dipole(name) -> None:
     b = 3 * direction * np.sum(direction * moment) - moment
     a = np.cross(moment, direction, axis=0)
     centre = np.reshape(shape.midpoint, (3, 1))
-    # the first two on either side of the change of formula; the last would never return
-    for r in (1000.0, 5000.0, 1e5, 1e30, 1e90, 1e160, 1e300):
+    # beyond about 1e154 magpylib would never return
+    for r in (1e5, 1e30, 1e90, 1e160, 1e300):
         points = centre + r * direction
         field = host(magnet.magnetic_field(points))
         potential = host(magnet.vector_potential(points))
-        np.testing.assert_allclose(field, b / r / r / r, rtol=1e-5, atol=1e-300)
-        np.testing.assert_allclose(potential, a / r / r, rtol=1e-5, atol=1e-300)
+        np.testing.assert_allclose(field, b / r / r / r, rtol=1e-8, atol=1e-300)
+        np.testing.assert_allclose(potential, a / r / r, rtol=1e-8, atol=1e-300)
 
 
 def test_magnets_add_up() -> None:
@@ -449,6 +518,8 @@ def test_a_missing_package_names_the_extra(monkeypatch) -> None:
     monkeypatch.setitem(sys.modules, "scipy.special", None)
     with pytest.raises(ImportError, match=r"needs magpylib.*simgeometry\[magnets\]"):
         cuboid.magnetic_field(points)
+    with pytest.raises(ImportError, match="needs magpylib"):
+        cuboid.magnetic_field(1e6 * points)
     with pytest.raises(ImportError, match=r"needs scipy.*simgeometry\[magnets\]"):
         tube.vector_potential(points)
     assert np.all(np.isfinite(host(cuboid.vector_potential(points))))

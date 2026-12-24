@@ -30,16 +30,24 @@ _FACE = 1e-8
 #: The same next to an edge, where magpylib's cuboid has too few digits left at 1e-7 (NaN at
 #: 1e-8); of the longest half side for a cuboid, since the digits go with the edge's length.
 _EDGE = 1e-6
-#: Beyond this many half diagonals of its box a magnet is a dipole: the closed forms lose digits
-#: as the cube of the distance, the dipole gains them as its square, and both are near 1e-6 here.
-#: Beyond about 1e154 magpylib's elliptic integral would not even return.
-_DIPOLE = 2000.0
+#: Beyond this many half diagonals of its box a magnet is the first two terms of its multipole
+#: series: the closed forms lose digits as the cube of the distance, the series gains them as its
+#: fourth power. Beyond about 1e154 magpylib's elliptic integral would not even return.
+_FAR = 50.0
 
 
 def _needs(package: str) -> ImportError:
     return ImportError(
         f"The field of a magnet needs {package}: uv pip install 'simgeometry[magnets]'"
     )
+
+
+def _magpylib():
+    try:
+        import magpylib
+    except ImportError as exc:
+        raise _needs("magpylib") from exc
+    return magpylib
 
 
 def _off_surface(
@@ -194,7 +202,7 @@ def _magnet_rules() -> dict:
         r"cuboid: $G$ is the signed sum of `rectangle` over the corners of each pair of faces",
         r"cylinder of radius $a$ and half length $L$ in the frame $(s, \rho)$ of its axis: $P^2 = (a + \rho)^2 + \zeta^2$, $m = 4 a \rho / P^2$, $n = 4 a \rho / (a + \rho)^2$, Carlson's $R_D$ and $R_J$",
         "a tube is its outer cylinder less its bore",
-        "beyond 2000 half diagonals the magnet is the dipole of its moment",
+        r"beyond 50 half diagonals $G = -\nabla \big(V / r + p^\mathsf{T} (3 Q - \mathrm{tr}\,Q)\, p / 2 r^5\big)$, $V$ the volume, $Q$ the second moments of the solid about its centre $p = 0$",
         "$B$ is computed by magpylib; on a face or an edge it is the value just inside",
     ),
     references=(
@@ -212,10 +220,10 @@ class Magnet:
     magnet keeps a copy of the shape.
 
     The material is ideal: a rigid, uniform magnetization, no iron yoke, no nonlinear
-    material, no radially magnetized ring. The formulas lose digits as the cube of the distance
-    over the size of the magnet (about 1e-10 at 100 sizes); beyond 2000 half diagonals the magnet
-    is a dipole, so the relative error stays near 1e-6. A magnet more than about 1000 times
-    longer or wider than thick loses digits too, where its field is weak.
+    material, no radially magnetized ring. The closed forms lose digits as the cube of the distance
+    over the size, so beyond 50 half diagonals of the box the first two terms of the multipole
+    series take over, with a relative error below 1e-6. Before that it reaches 1e-6 for a solid
+    magnet, 1e-5 for a ring with a wall of 1 % of its radius and 3e-4 for one of 0.1 %.
 
     Example
     -------
@@ -266,45 +274,63 @@ class Magnet:
             else:
                 self._cylinders = ((1, shape.radius),)
         self._centre = rotation @ midpoint + offset
-        self._volume = shape.volume()
-        radius = max((r for _, r in self._cylinders), default=0.0)
-        self._reach = _DIPOLE * float(np.hypot(np.linalg.norm(self._half), radius))
         #: columns: the axes of the magnet in the frame of the points
         self._frame = rotation if not self._cylinders else rotation @ rotation_of_axis
+        self._volume = shape.volume()
+        radius = max((r for _, r in self._cylinders), default=0.0)
+        self._reach = _FAR * float(np.hypot(np.linalg.norm(self._half), radius))
+        # the second moments of the solid over its volume, along its own axes
+        moments = self._half**2 / 3
+        if self._cylinders:
+            moments[:2] = sum(r**2 for _, r in self._cylinders) / 4
+        moments = self._frame @ np.diag(moments) @ self._frame.T
+        #: the traceless tensor of the second term, in units of the cube root of the volume
+        self._size = float(np.cbrt(self._volume))
+        self._quadrupole = 3 * moments - np.trace(moments) * np.eye(3)
+        self._quadrupole /= self._size**2
 
     def _local(self, points: np.ndarray) -> np.ndarray:
         return self._frame.T @ (points - self._centre[:, None])
 
     def _evaluate(self, points: np.ndarray, quantity: str) -> np.ndarray:
         """``quantity`` ("field" or "potential") at finite ``(3, n)`` host points."""
+        if quantity == "field":
+            _magpylib()  # missing: an error at any distance
         relative = points - self._centre[:, None]
         # the largest coordinate first: its square may exceed the range of a float
-        largest = np.abs(relative).max(axis=0)
-        far = largest > self._reach
+        largest = np.maximum(np.abs(relative).max(axis=0), np.finfo(float).tiny)
+        length = np.linalg.norm(relative / largest, axis=0)
+        # the length is 1 to sqrt(3), but 0 in the centre
+        far = largest > self._reach / np.maximum(length, 1.0)
         result = np.empty_like(points)
         if np.any(far):
-            n = relative[:, far] / largest[far]
-            length = np.linalg.norm(n, axis=0)
-            n /= length
+            n = relative[:, far] / largest[far] / length[far]
             # the size over the distance, so that no power of the distance is formed
-            size = np.cbrt(self._volume)
-            ratio = size / largest[far] / length
-            j = self.polarization[:, None]
-            if quantity == "field":
-                value = (3 * n * np.sum(n * j, axis=0) - j) * ratio**3
-            else:
-                value = np.cross(j, n, axis=0) * ratio**2 * size
-            result[:, far] = value / (4 * np.pi)
+            ratio = self._size / largest[far] / length[far]
+            result[:, far] = getattr(self, f"_far_{quantity}")(n, ratio)
         if not np.all(far):
             result[:, ~far] = getattr(self, f"_near_{quantity}")(points[:, ~far])
         return result
 
+    def _far_field(self, n: np.ndarray, ratio: np.ndarray) -> np.ndarray:
+        """B of the dipole and the next term, in the direction ``n``."""
+        j, a = self.polarization[:, None], self._quadrupole
+        nj, an = np.sum(n * j, axis=0), a @ n
+        s = np.sum(n * an, axis=0)
+        second = a @ j - 5 * an * nj - 2.5 * j * s - 5 * n * np.sum(j * an, axis=0)
+        second += 17.5 * n * s * nj
+        return ((3 * n * nj - j) * ratio**3 + second * ratio**5) / (4 * np.pi)
+
+    def _far_potential(self, n: np.ndarray, ratio: np.ndarray) -> np.ndarray:
+        """A of the dipole and the next term, in the direction ``n``."""
+        an = self._quadrupole @ n
+        surface = n * ratio**2 - (an - 2.5 * n * np.sum(n * an, axis=0)) * ratio**4
+        j = self.polarization[:, None]
+        return self._size * np.cross(j, surface, axis=0) / (4 * np.pi)
+
     def _near_field(self, points: np.ndarray) -> np.ndarray:
         """B from magpylib."""
-        try:
-            import magpylib
-        except ImportError as exc:
-            raise _needs("magpylib") from exc
+        magpylib = _magpylib()
         local = self._local(points)
         polarization = self._frame.T @ self.polarization
         result = np.zeros_like(local)
