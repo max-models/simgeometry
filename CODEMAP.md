@@ -36,6 +36,7 @@ simulation_domain.py     SimulationDomain(BoundingBox): bounds + Grid + objects 
 _particle_boundaries.py  default apply_particle_boundaries (pure cunumpy) used by SimulationDomain
 cylindrical.py           axisymmetric (x, r) grids: node_volumes, ring_volume, radial_weight_factors
 evaluation.py            labelled sampling on axes (xarray), level_set_field
+magnets.py               Magnet, Magnets: B (magpylib) and A (closed forms) of permanent magnets
 sampling.py              sample_interior, sample_surface
 mesh.py                  SurfaceMesh, to_mesh (scikit-image marching cubes / contours), export
 kernels/                 compiled kernels, one folder per kernel (see How it fits together)
@@ -67,6 +68,7 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 | `Panels` | `panels.py` | Midpoints, lengths, tangents, normals of outline edges. |
 | `PolygonObjects` | `polygon_objects.py` | Packed polygons; `absorb(positions, alive, start=...)` runs `absorb_polygons_2d`. |
 | `SimulationDomain` | `simulation_domain.py` | A `BoundingBox` with `grid`, `objects`, `bcs_field`, `bcs_particles`, `injection_zone`; `apply_bc_arrays`, `particle_boundary_codes`, `geometry` (objects as a collection), `cut_edges`, `cell_fractions`. |
+| `Magnet`, `Magnets` | `magnets.py` | A `Cuboid`, `Cylinder` or `Tube` (or a rigid image of one) with a uniform polarization in tesla, and a sum of them. `magnetic_field(points)`, `vector_potential(points)`; host computation, metres and tesla. |
 | `w7x_boundary`, `w7x_like_wall` | `data/__init__.py` | DESC's W7-X boundary as a `FourierSurface`, and a uniform offset of it (a stand-in, not W7-X's wall). |
 
 ## How it fits together
@@ -157,6 +159,7 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 - Triangle mesh queries and STL/OBJ reading: `objects/triangle_mesh.py`, `_triangle_grid.py`,
   `kernels/mesh_first_hits/`, `kernels/mesh_inside/`.
 - Stellarator surfaces and the W7-X data: `objects/fourier_surface.py`, `data/`.
+- Field of permanent magnets: `magnets.py`.
 - Outlines and boundary-element panels: `Shape2D.outlines` in `shapes.py`, `panels.py`.
 - Drawing: none here; plasma-plots' `plasma_plots.geometry` draws shapes, sections, domains,
   grids, decompositions and crossings from what simgeometry returns.
@@ -220,6 +223,7 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
   domain and owns every position. `calculate_proc_sizes` is not balanced (6 ranks in 3D give
   `(2, 1, 3)`).
 - Optional dependencies are imported inside the functions that need them: xarray
-  (`evaluate`), scikit-image (`to_mesh`), shapely (Boolean outlines), mpi4py.
+  (`evaluate`), scikit-image (`to_mesh`), shapely (Boolean outlines), magpylib and SciPy
+  (`magnets`), mpi4py.
 - devel tests against the devel branches of the max-models packages (`[tool.uv.sources]` in
   `pyproject.toml`); PRs to main use PyPI only (`UV_NO_SOURCES`).

@@ -15,8 +15,8 @@ Every array query takes component-major points $p$ of shape `(ndim, n)` and runs
 through cunumpy, on CuPy; the hot loops are compiled Pyccel kernels.
 
 Each equation on these pages is declared on the code that implements it, as a method card, and
-checked by the tests: 20 closed forms (the level sets of the shapes, the Boolean and affine
-level sets, the analytic crossings, the segment-triangle test) against SymPy rules, five
+checked by the tests: 21 closed forms (the level sets of the shapes, the Boolean and affine
+level sets, the analytic crossings, the segment-triangle test, the potential of a rectangle) against SymPy rules, five
 discretisations against their order of convergence. The pages of the section list the cards module by module; this one shows
 how they fit together.
 
@@ -95,6 +95,13 @@ grid with row-major ranks: one near-even split of the nodes, shared by the field
 [particle boundaries](/simgeometry/numerics/simulation-domain/) of the box kill, reflect, wrap
 or reinject markers per axis.
 
+## Permanent magnets
+
+[Magnets](/simgeometry/numerics/magnets/) are solids with a uniform polarization. Magpylib computes
+their field $B$; the vector potential $A$, whose circulation around the faces of a grid gives a
+field without discrete divergence, is a closed form: corner sums for a cuboid, elliptic integrals
+for a cylinder or a tube.
+
 ## Conventions
 
 Lengths are in the units of the caller. Shapes and grids are axis-aligned unless an axis or a
@@ -106,6 +113,7 @@ conventions of the inside tests differ: `Cuboid`, `Line` and the balls are close
 
 ## Not covered
 
+- Magnets have no iron yoke, no nonlinear material and no radial magnetization.
 - No winding-number test: self-intersecting polygons follow the even-odd rule.
 - The absorption kernel reports the object only, not the hit point, edge or normal, and tests
   the end points of long (wrapped) steps only.

@@ -19,9 +19,10 @@ For development, install this checkout with `uv sync --extra dev`.
 NumPy, cunumpy, maybempi, mpiarray and scope-profiler are runtime
 dependencies. Install `simgeometry[evaluate]` for labelled evaluation,
 `simgeometry[mesh]` for surface meshing, `simgeometry[clip]` for the
-outlines of Boolean shapes, `simgeometry[mpi]` for MPI,
-`simgeometry[pyccel]` for compiled CPU containment kernels, or
-`simgeometry[gpu]` for CUDA. simgeometry draws nothing:
+outlines of Boolean shapes, `simgeometry[magnets]` for the field of
+permanent magnets, `simgeometry[mpi]` for MPI, `simgeometry[pyccel]` for
+compiled CPU containment kernels, or `simgeometry[gpu]` for CUDA.
+simgeometry draws nothing:
 [plasma-plots](https://github.com/max-models/plasma-plots) draws its
 shapes, sections, grids and crossings (`plasma_plots.geometry`, with
 `plasma-plots[pyvista]` for 3D scenes).
