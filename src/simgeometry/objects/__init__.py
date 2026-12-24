@@ -12,6 +12,7 @@ from simgeometry.objects.emitter_tip import EmitterTip, EmitterTip2D
 from simgeometry.objects.fourier_surface import FourierSurface
 from simgeometry.objects.function_object import FunctionObject2D, FunctionObject3D
 from simgeometry.objects.helix import Helix
+from simgeometry.objects.implicit import ImplicitShape, MembershipShape
 from simgeometry.objects.line import Line
 from simgeometry.objects.polygon import Polygon
 from simgeometry.objects.polyline import Polyline
@@ -40,8 +41,9 @@ __all__ = [
     "FunctionObject2D",
     "FunctionObject3D",
     "Helix",
-    # 1D objects
+    "ImplicitShape",
     "Line",
+    "MembershipShape",
     "Polygon",
     "Polyline",
     "Rectangle",
