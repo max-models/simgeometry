@@ -318,6 +318,39 @@ def test_a_rotated_magnet_has_the_rotated_field() -> None:
         np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-13)
 
 
+def test_a_shape_rotated_twice() -> None:
+    # rotations about different axes do not commute; against the moved field, one at a time
+    bar = Cuboid((0.2, 0.0, 0.1), (1.0, 0.6, 1.4))
+    first = bar.rotated(40, axis=(1, 1, 0))
+    second = first.rotated(70, axis=(0, 0, 1)).translated((0.1, 0.2, 0.3))
+    q = second.source.matrix @ first.matrix
+    points = np.random.default_rng(8).uniform(-2, 2, (3, 50))
+    source, image = Magnet(bar, OBLIQUE), Magnet(second, q @ np.asarray(OBLIQUE))
+    for quantity in ("magnetic_field", "vector_potential"):
+        expected = q @ host(getattr(source, quantity)(points))
+        moved = q @ points + second.offset[:, None]
+        actual = host(getattr(image, quantity)(moved))
+        np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-13)
+
+
+@pytest.mark.parametrize("name", ["cuboid", "cylinder", "tube"])
+def test_very_far_away_it_is_a_dipole(name) -> None:
+    shape = shapes()[name]
+    magnet = Magnet(shape, OBLIQUE)
+    direction = np.array([[2.0], [-1.0], [2.0]]) / 3
+    moment = shape.volume() * np.reshape(OBLIQUE, (3, 1)) / (4 * np.pi)
+    b = 3 * direction * np.sum(direction * moment) - moment
+    a = np.cross(moment, direction, axis=0)
+    centre = np.reshape(shape.midpoint, (3, 1))
+    # the first two on either side of the change of formula; the last would never return
+    for r in (1000.0, 5000.0, 1e5, 1e30, 1e90, 1e160, 1e300):
+        points = centre + r * direction
+        field = host(magnet.magnetic_field(points))
+        potential = host(magnet.vector_potential(points))
+        np.testing.assert_allclose(field, b / r / r / r, rtol=1e-5, atol=1e-300)
+        np.testing.assert_allclose(potential, a / r / r, rtol=1e-5, atol=1e-300)
+
+
 def test_magnets_add_up() -> None:
     a, b = (Magnet(shapes()[n], OBLIQUE) for n in ("cuboid", "tube"))
     both = Magnets([a, b])
@@ -371,6 +404,10 @@ def test_shapes_and_values_of_the_points(name, quantity) -> None:
         (Cylinder((0, 0, 0), (0, 0, 1), 1, inverted=True), "inverted"),
         (Cuboid((0, 0, 0), (1, 1, 1)).scaled(2.0), "scaled"),
         (Cylinder((0, 0, 0), (0, 0, 1), 1).scaled((1, 2, 1)), "scaled"),
+        (
+            Cuboid((0, 0, 0), (1, 1, 1)).transformed([[1, 1, 0], [0, 1, 0], [0, 0, 1]]),
+            "sheared",
+        ),
         (Cuboid((0, 0, 0), (1, 1, 0)), "positive"),
         (Sphere((0, 0, 0), 1), "not a Sphere"),
         (Cuboid((0, 0, 0), (1, 1, 1)) - Sphere((0, 0, 0), 0.2), "not a BooleanShape"),

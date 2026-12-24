@@ -30,6 +30,10 @@ _FACE = 1e-8
 #: The same next to an edge, where magpylib's cuboid has too few digits left at 1e-7 (NaN at
 #: 1e-8); of the longest half side for a cuboid, since the digits go with the edge's length.
 _EDGE = 1e-6
+#: Beyond this many half diagonals of its box a magnet is a dipole: the closed forms lose digits
+#: as the cube of the distance, the dipole gains them as its square, and both are near 1e-6 here.
+#: Beyond about 1e154 magpylib's elliptic integral would not even return.
+_DIPOLE = 2000.0
 
 
 def _needs(package: str) -> ImportError:
@@ -190,6 +194,7 @@ def _magnet_rules() -> dict:
         r"cuboid: $G$ is the signed sum of `rectangle` over the corners of each pair of faces",
         r"cylinder of radius $a$ and half length $L$ in the frame $(s, \rho)$ of its axis: $P^2 = (a + \rho)^2 + \zeta^2$, $m = 4 a \rho / P^2$, $n = 4 a \rho / (a + \rho)^2$, Carlson's $R_D$ and $R_J$",
         "a tube is its outer cylinder less its bore",
+        "beyond 2000 half diagonals the magnet is the dipole of its moment",
         "$B$ is computed by magpylib; on a face or an edge it is the value just inside",
     ),
     references=(
@@ -208,7 +213,9 @@ class Magnet:
 
     The material is ideal: a rigid, uniform magnetization, no iron yoke, no nonlinear
     material, no radially magnetized ring. The formulas lose digits as the cube of the distance
-    over the size of the magnet: about 1e-10 at 100 sizes.
+    over the size of the magnet (about 1e-10 at 100 sizes); beyond 2000 half diagonals the magnet
+    is a dipole, so the relative error stays near 1e-6. A magnet more than about 1000 times
+    longer or wider than thick loses digits too, where its field is weak.
 
     Example
     -------
@@ -226,10 +233,6 @@ class Magnet:
             matrix = shape.matrix
             if shape.ndim != 3:
                 break
-            if not np.allclose(matrix.T @ matrix, np.eye(3), rtol=0, atol=1e-9):
-                raise ValueError(
-                    "The shape of a magnet may be moved and rotated, not scaled or sheared"
-                )
             offset = offset + rotation @ shape.offset
             rotation = rotation @ matrix
             shape = shape.source
@@ -237,6 +240,10 @@ class Magnet:
             raise ValueError(
                 "A magnet is a Cuboid, a Cylinder or a Tube, not a "
                 f"{type(shape).__name__}"
+            )
+        if not np.allclose(rotation.T @ rotation, np.eye(3), rtol=0, atol=1e-9):
+            raise ValueError(
+                "The shape of a magnet may be moved and rotated, not scaled or sheared"
             )
         if shape.inverted:
             raise ValueError("The shape of a magnet cannot be inverted")
@@ -259,14 +266,41 @@ class Magnet:
             else:
                 self._cylinders = ((1, shape.radius),)
         self._centre = rotation @ midpoint + offset
+        self._volume = shape.volume()
+        radius = max((r for _, r in self._cylinders), default=0.0)
+        self._reach = _DIPOLE * float(np.hypot(np.linalg.norm(self._half), radius))
         #: columns: the axes of the magnet in the frame of the points
         self._frame = rotation if not self._cylinders else rotation @ rotation_of_axis
 
     def _local(self, points: np.ndarray) -> np.ndarray:
         return self._frame.T @ (points - self._centre[:, None])
 
-    def _field(self, points: np.ndarray) -> np.ndarray:
-        """B at finite ``(3, n)`` host points."""
+    def _evaluate(self, points: np.ndarray, quantity: str) -> np.ndarray:
+        """``quantity`` ("field" or "potential") at finite ``(3, n)`` host points."""
+        relative = points - self._centre[:, None]
+        # the largest coordinate first: its square may exceed the range of a float
+        largest = np.abs(relative).max(axis=0)
+        far = largest > self._reach
+        result = np.empty_like(points)
+        if np.any(far):
+            n = relative[:, far] / largest[far]
+            length = np.linalg.norm(n, axis=0)
+            n /= length
+            # the size over the distance, so that no power of the distance is formed
+            size = np.cbrt(self._volume)
+            ratio = size / largest[far] / length
+            j = self.polarization[:, None]
+            if quantity == "field":
+                value = (3 * n * np.sum(n * j, axis=0) - j) * ratio**3
+            else:
+                value = np.cross(j, n, axis=0) * ratio**2 * size
+            result[:, far] = value / (4 * np.pi)
+        if not np.all(far):
+            result[:, ~far] = getattr(self, f"_near_{quantity}")(points[:, ~far])
+        return result
+
+    def _near_field(self, points: np.ndarray) -> np.ndarray:
+        """B from magpylib."""
         try:
             import magpylib
         except ImportError as exc:
@@ -304,8 +338,8 @@ class Magnet:
                 result += sign * np.reshape(cylinder.getB(at.T), (-1, 3)).T
         return self._frame @ result
 
-    def _potential(self, points: np.ndarray) -> np.ndarray:
-        """A at finite ``(3, n)`` host points."""
+    def _near_potential(self, points: np.ndarray) -> np.ndarray:
+        """A from the closed forms."""
         local = self._local(points)
         if not self._cylinders:
             surface = _cuboid_surface_integral(local, self._half)
@@ -323,11 +357,32 @@ class Magnet:
         On a face it is the value just inside the magnet. On an edge B grows with the logarithm
         of the distance: within 1e-6 of the half size (of a cuboid's longest one) it is taken at
         that distance inside the magnet.
+
+        Parameters
+        ----------
+        points : array_like, shape (3, n)
+            Coordinates in metres.
+
+        Returns
+        -------
+        array, shape (3, n)
+            B in float64 on the active backend; NaN where a coordinate is not finite.
         """
         return Magnets([self]).magnetic_field(points)
 
     def vector_potential(self, points: Array) -> Array:
-        """A in T m at the ``(3, n)`` points, in the Coulomb gauge; finite everywhere."""
+        """A in T m at the ``(3, n)`` points, in the Coulomb gauge; finite everywhere.
+
+        Parameters
+        ----------
+        points : array_like, shape (3, n)
+            Coordinates in metres.
+
+        Returns
+        -------
+        array, shape (3, n)
+            A in float64 on the active backend; NaN where a coordinate is not finite.
+        """
         return Magnets([self]).vector_potential(points)
 
     def __repr__(self) -> str:
@@ -364,18 +419,18 @@ class Magnets(Sequence):
         if np.any(finite):
             at = host[:, finite]
             for magnet in self._magnets:
-                result[:, finite] += getattr(magnet, quantity)(at)
+                result[:, finite] += magnet._evaluate(at, quantity)
         return xp.asarray(result)
 
     @sp.profile("simgeometry.magnetic_field", tags=_PROFILE_TAGS)
     def magnetic_field(self, points: Array) -> Array:
         """B in tesla at the ``(3, n)`` points; see `Magnet.magnetic_field`."""
-        return self._sum(points, "_field")
+        return self._sum(points, "field")
 
     @sp.profile("simgeometry.vector_potential", tags=_PROFILE_TAGS)
     def vector_potential(self, points: Array) -> Array:
         """A in T m at the ``(3, n)`` points; see `Magnet.vector_potential`."""
-        return self._sum(points, "_potential")
+        return self._sum(points, "potential")
 
     def __getitem__(self, index):
         if isinstance(index, slice):
