@@ -37,10 +37,10 @@ optional-dependencies.dev = [
 ]
 optional-dependencies.docs = [
   "griffe",
-  "simgeometry[clip,evaluate,mesh]",
+  "simgeometry[clip,evaluate,magnets,mesh]",
   # the figures of the notebooks: plasma_plots.geometry draws the shapes, plasma_plots.scene
   # shows the PyVista scenes
-  "plasma-plots[pyvista,scene]>=0.2.5",
+  "plasma-plots[pyvista,scene,web]>=0.2.5",
   "ipykernel",
   "matplotlib>=3.10.9",
   "nbclient>=0.11",
@@ -48,12 +48,14 @@ optional-dependencies.docs = [
 ]
 optional-dependencies.clip = [ "shapely>=2" ]
 optional-dependencies.evaluate = [ "xarray" ]
+# the field of permanent magnets (magpylib) and their vector potential (scipy)
+optional-dependencies.magnets = [ "magpylib>=5", "scipy>=1.8" ]
 optional-dependencies.mesh = [ "scikit-image>=0.22" ]
 optional-dependencies.mpi = [ "mpi4py" ]
 optional-dependencies.pyccel = [ "pyccel>2.0" ]
 optional-dependencies.gpu = [ "cupy-cuda12x" ]
 optional-dependencies.metal = [ "mlx; sys_platform == 'darwin' and platform_machine == 'arm64'" ]
-optional-dependencies.test = [ "methodcard[symbolic]", "mpi4py", "pytest", "pytest-cov", "simgeometry[clip]" ]
+optional-dependencies.test = [ "methodcard[symbolic]", "mpi4py", "pytest", "pytest-cov", "simgeometry[clip,magnets]" ]
 urls.Source = "https://github.com/max-models/simgeometry"
 
 [project.entry-points."cunumpy.kernels"]

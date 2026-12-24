@@ -20,6 +20,7 @@ from mpiarray (`from mpiarray.grid import Grid`).
 | Extra  | Installs |
 | ------ | -------- |
 | `evaluate` | xarray for labelled coordinate samples |
+| `magnets` | Magpylib and SciPy for the field of permanent magnets |
 | `mesh` | scikit-image for contour and surface extraction |
 | `clip` | shapely for the outlines of Boolean shapes |
 | `mpi` | mpi4py for MPI runs |

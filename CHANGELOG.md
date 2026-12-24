@@ -5,6 +5,13 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `simgeometry.magnets`: `Magnet(shape, polarization)`, a uniformly magnetized `Cuboid`, `Cylinder`
+  or `Tube` (also moved by `translated` or `rotated`), and `Magnets`, several of them, with
+  `magnetic_field(points)` (Magpylib) and `vector_potential(points)` (closed forms, finite
+  everywhere). They need the new extra `simgeometry[magnets]`.
+
 ### Changed
 
 - `SimulationDomain(grid, objects=..., bcs_field=..., bcs_particles=..., injection_zone=...)`
