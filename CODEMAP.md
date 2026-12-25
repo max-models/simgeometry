@@ -112,11 +112,10 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 - Compiled kernels. `kernels/__init__.py` defines `KERNEL_PACKAGE =
   cunumpy.kernels.KernelPackage("simgeometry")`. Each folder `kernels/<name>/` holds
   `<name>_pyccel.py` (CPU, compiled on first call, OpenMP), `<name>_numpy.py` (fallback),
-  usually `<name>_cuda.cu` (CuPy arrays) and for the containment kernels `<name>_metal.py`
-  (Apple GPU, float32); its `__init__.py` does `kernel = KERNEL_PACKAGE.from_folder(__name__)`,
+  usually `<name>_cuda.cu` (CuPy arrays); its `__init__.py` does `kernel = KERNEL_PACKAGE.from_folder(__name__)`,
   and `kernel(...)` picks the version from the array type. Kernels: `contains_box`,
   `contains_ball`, `contains_polygon_2d`, `absorb_polygons_2d`, `mesh_first_hits`,
-  `mesh_inside` (the last two have no CUDA or Metal version). Shared device code:
+  `mesh_inside` (the last two have no CUDA version). Shared device code:
   `polygon_hit.cuh` (CUDA), `polygon_hit_pyccel.py` (Pyccel, imported by picnic's fused 2D
   push), `polygon_hits.py` and `triangle_hits.py` (NumPy).
 - MPI. `DomainDecomposition` picks `proc_sizes` (`calculate_proc_sizes`), splits nodes with
@@ -213,7 +212,6 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
 - Kernels: Pyccel versions compile on first host call into `SIMGEOMETRY_KERNEL_CACHE`
   (default `~/.cache/simgeometry/kernels`); `SIMGEOMETRY_OPENMP=0` builds serial. Without
   Pyccel the NumPy versions run. Compiled kernels reject empty arrays (callers check first).
-  Metal versions compute in float32 (relative error about 1e-5).
 - `contains_box` and `contains_ball` kernels are not called by simgeometry's own shapes
   (`Rectangle`, `Cuboid`, `Circle`, `Sphere` use array code); picnic's kernel catalogue uses
   them. Only `Polygon` (`contains_polygon_2d`), `PolygonObjects` and `TriangleMesh` call kernels.
