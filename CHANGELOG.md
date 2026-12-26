@@ -25,6 +25,7 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- The Metal (Apple GPU) versions of the containment kernels and the `metal` extra.
 - `Grid`, `BoundingBox` and `DomainDecomposition` (with `PositionDecomposition`,
   `calculate_proc_sizes` and the decomposition views) moved to mpiarray: import them from
   `mpiarray.grid`, `mpiarray.boundingbox` and `mpiarray.domain_decomposition`. `simgeometry`

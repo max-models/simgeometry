@@ -54,7 +54,6 @@ optional-dependencies.mesh = [ "scikit-image>=0.22" ]
 optional-dependencies.mpi = [ "mpi4py" ]
 optional-dependencies.pyccel = [ "pyccel>2.0" ]
 optional-dependencies.gpu = [ "cupy-cuda12x" ]
-optional-dependencies.metal = [ "mlx; sys_platform == 'darwin' and platform_machine == 'arm64'" ]
 optional-dependencies.test = [ "methodcard[symbolic]", "mpi4py", "pytest", "pytest-cov", "simgeometry[clip,magnets]" ]
 urls.Source = "https://github.com/max-models/simgeometry"
 
