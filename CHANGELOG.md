@@ -21,6 +21,7 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or the other way round, is a `ValueError` naming the axis.
 - `SimulationDomain` takes `injection_zone` from its caller instead of hard-coding one (x in
   1 to 5 mm, y and z in 0 to 20 mm); a reinject particle face without one is a `ValueError`.
+- Docs: the figures of the tutorials have one column of panels, to be read on a phone.
 
 ### Removed
 
