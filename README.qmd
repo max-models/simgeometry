@@ -7,7 +7,7 @@ Geometry primitives for numerical simulations: 1D, 2D, and 3D shapes, their cros
 cut cells on a grid, and the simulation domain with its particle boundaries. The grid and its
 MPI domain decomposition come from [mpiarray](https://github.com/max-models/mpiarray)
 (`mpiarray.grid`, `mpiarray.domain_decomposition`).
-Box, ball, and polygon containment have NumPy, Pyccel, CUDA, and Metal implementations.
+Box, ball, and polygon containment have NumPy, Pyccel, and CUDA implementations.
 Originally developed for [Picnic](https://github.com/max-models/picnic).
 
 ## Install
