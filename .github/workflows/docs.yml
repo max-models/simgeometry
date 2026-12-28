@@ -2,13 +2,16 @@ name: Docs
 
 # The Astro + Starlight site in docs/: hand-written pages, the executed notebooks and the API
 # reference. Built on every push and pull request with the shared workflow of
-# max-models/maxpages; deployed to GitHub Pages from devel.
+# max-models/maxpages; deployed to GitHub Pages from devel. A pull request into devel and the
+# push to devel run only the notebooks that changed; the nightly run runs all of them.
 
 on:
   push:
     branches: ["main", "devel"]
   # any base: a stacked pull request targets the branch below it
   pull_request:
+  schedule:
+    - cron: "12 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -24,6 +27,7 @@ jobs:
   docs:
     uses: max-models/maxpages/.github/workflows/docs.yml@v0
     with:
+      nightly: true
       node-version: "24"
       # the PyVista scenes in the examples render under a virtual display
       xvfb: true
@@ -42,9 +46,11 @@ jobs:
         examples/shapes-and-node-masks/shapes_and_node_masks.ipynb
         examples/parallel-grids/parallel_grids.ipynb
         examples/shapes-and-node-masks/1.png
+        examples/shapes-and-node-masks/2.png
+      # the scenes that the notebooks write, which a pull request into devel does not run
+      full-smoke-paths: |
         examples/inspecting-geometry/4.html
         examples/conductors-and-level-sets/2.html
-        examples/shapes-and-node-masks/2.png
         examples/shapes-and-node-masks/3.html
         examples/building-composite-shapes/6.html
         examples/slices-and-coordinate-sampling/4.html
