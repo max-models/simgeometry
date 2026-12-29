@@ -65,7 +65,7 @@ simgeometry = "simgeometry"
 
 [tool.setuptools]
 package-data."*" = [ "py.typed" ]
-package-data.simgeometry = [ "kernels/*.cuh", "kernels/*/*.cu", "data/*.json" ]
+package-data.simgeometry = [ "kernels/*.cuh", "kernels/*.hpp", "kernels/*/*.cu", "data/*.json" ]
 packages.find.where = [ "src" ]
 packages.find.exclude = [ "simgeometry.tests*" ]
 
