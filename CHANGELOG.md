@@ -7,6 +7,8 @@ format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `kernels/polygon_hit.hpp`: the swept hit test of polygon objects for the C++ kernels of other packages, with the bounding
+  boxes that leave out the polygons a step does not reach.
 - `simgeometry.magnets`: `Magnet(shape, polarization)`, a uniformly magnetized `Cuboid`, `Cylinder`
   or `Tube` (also moved by `translated` or `rotated`), and `Magnets`, several of them, with
   `magnetic_field(points)` (Magpylib) and `vector_potential(points)` (closed forms, finite

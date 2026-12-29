@@ -297,8 +297,9 @@ dtype for the kernel, with no `float64` copy of float32 markers. The geometry (`
 and the object boxes) stays `float64`. The kernel, `simgeometry.kernels.absorb_polygons_2d`,
 has Pyccel, NumPy and CUDA versions: the Pyccel and NumPy versions compute in `float64`
 from the stored markers, and the CUDA version is templated on the marker type, with its
-`float32` instance computing in `float32`; `polygon_hit.cuh` and `polygon_hits.py` next to
-it are the hit test for kernels of other packages that fuse it into their own loops.
+`float32` instance computing in `float32`; `polygon_hit.cuh` (CUDA), `polygon_hit.hpp` (C++) and
+`polygon_hits.py` next to it are the hit test for kernels of other packages that fuse it into
+their own loops.
 
 For 3D solids inside a kernel's own loop, `simgeometry.solid_records.solid_records(shape)`
 gives a `Cuboid`, `Sphere`, `Cylinder`, `Tube` or `Cone` without a fillet, or a union of

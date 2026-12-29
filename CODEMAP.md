@@ -116,7 +116,7 @@ benchmarks/level_set_crossings.py   (repo root) level-set crossings against bise
   and `kernel(...)` picks the version from the array type. Kernels: `contains_box`,
   `contains_ball`, `contains_polygon_2d`, `absorb_polygons_2d`, `mesh_first_hits`,
   `mesh_inside` (the last two have no CUDA version). Shared device code:
-  `polygon_hit.cuh` (CUDA), `polygon_hit_pyccel.py` (Pyccel, imported by picnic's fused 2D
+  `polygon_hit.cuh` (CUDA), `polygon_hit.hpp` (C++, on the CUDA one), `polygon_hit_pyccel.py` (Pyccel, imported by picnic's fused 2D
   push), `polygon_hits.py` and `triangle_hits.py` (NumPy).
 - MPI. `DomainDecomposition` picks `proc_sizes` (`calculate_proc_sizes`), splits nodes with
   `mpiarray.chunk_bounds` (`node_cuts`), so `Grid` index ranges, `layout()` for
